@@ -1,14 +1,15 @@
 import { useState } from 'react'
+import { Link } from 'react-router'
 import { ArrowRight } from 'lucide-react'
 import { ButtonLink } from '@/components/ui/Button'
 import { Card, CardHeader } from '@/components/ui/Card'
 import { Skeleton } from '@/components/ui/Skeleton'
 import { StatusChip } from '@/components/ui/StatusChip'
-import type { Subasta } from '@/features/subastas/types'
+import type { SubastaAbierta } from '@/features/subastas/types'
 import { formatCountdown, formatMoney, formatWeight } from '@/lib/format'
 
 interface SubastasPorCerrarProps {
-  subastas: Subasta[]
+  subastas: SubastaAbierta[]
   isLoading: boolean
   isError: boolean
 }
@@ -29,7 +30,7 @@ export function SubastasPorCerrar({ subastas, isLoading, isError }: SubastasPorC
         title="Subastas por cerrar"
         actions={
           <ButtonLink to="/subastas" variant="ghost" className="h-10 px-3 text-label">
-            Pujar <ArrowRight aria-hidden className="size-4" />
+            Ver todas <ArrowRight aria-hidden className="size-4" />
           </ButtonLink>
         }
       />
@@ -48,30 +49,33 @@ export function SubastasPorCerrar({ subastas, isLoading, isError }: SubastasPorC
         {proximas.map((subasta) => {
           const urgente = new Date(subasta.fechaCierre).getTime() - now < TRES_HORAS
           return (
-            <li key={subasta.id} className="flex flex-col gap-2 px-6 py-4">
-              <div className="flex items-start justify-between gap-3">
-                <div className="flex min-w-0 flex-col">
-                  <span className="truncate text-label font-semibold text-asfalto">
-                    {subasta.descripcion ?? subasta.tipoVehiculo}
-                  </span>
-                  <span className="text-label text-asfalto-3">
-                    {formatWeight(subasta.pesoKg)} · {subasta.tipoVehiculo}
+            <li key={subasta.id}>
+              <Link
+                to={`/subastas/${subasta.id}/pujar`}
+                className="flex flex-col gap-2 px-6 py-4 transition-colors hover:bg-papel/60"
+              >
+                <div className="flex items-start justify-between gap-3">
+                  <div className="flex min-w-0 flex-col">
+                    <span className="truncate text-label font-semibold text-asfalto">
+                      {subasta.descripcion ?? subasta.tipoVehiculo} · {formatWeight(subasta.pesoKg)}
+                    </span>
+                    <span className="text-label text-asfalto-3">
+                      {subasta.origenCiudad} → {subasta.destinoCiudad}
+                    </span>
+                  </div>
+                  <StatusChip
+                    tone={urgente ? 'alerta' : 'pujando'}
+                    label={formatCountdown(subasta.fechaCierre, now)}
+                    className="shrink-0 font-mono font-medium"
+                  />
+                </div>
+                <div className="flex items-center justify-between text-label">
+                  <span className="text-asfalto-3">{subasta.yaPuje ? 'Ya pujaste' : 'Mejor oferta'}</span>
+                  <span className="font-mono font-medium text-asfalto">
+                    {subasta.mejorOferta != null ? formatMoney(subasta.mejorOferta, subasta.monedaCodigo) : 'Sin pujas'}
                   </span>
                 </div>
-                <StatusChip
-                  tone={urgente ? 'alerta' : 'pujando'}
-                  label={formatCountdown(subasta.fechaCierre, now)}
-                  className="shrink-0 font-mono font-medium"
-                />
-              </div>
-              <div className="flex items-center justify-between text-label">
-                <span className="text-asfalto-3">
-                  Precio máx. · {subasta.totalPujas} {subasta.totalPujas === 1 ? 'puja' : 'pujas'}
-                </span>
-                <span className="font-mono font-medium text-asfalto">
-                  {formatMoney(subasta.precioMaximo, subasta.monedaCodigo)}
-                </span>
-              </div>
+              </Link>
             </li>
           )
         })}

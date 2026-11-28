@@ -1,5 +1,5 @@
 import type { Envio } from '@/features/envios/types'
-import type { Subasta } from '@/features/subastas/types'
+import type { Subasta, SubastaAbierta } from '@/features/subastas/types'
 import type { DocumentoPorVencer, Vehiculo } from '@/features/vehiculos/types'
 import { isToday } from '@/lib/format'
 
@@ -22,6 +22,16 @@ export function resumenSubastasAbiertas(subastas: Subasta[], now = new Date()) {
     abiertas: abiertas.length,
     cierranHoy: abiertas.filter((s) => isToday(s.fechaCierre, now)).length,
     pujas: abiertas.reduce((total, s) => total + s.totalPujas, 0),
+  }
+}
+
+/** Transportista: GET /subastas/abiertas ya trae solo abiertas (sin estado ni totalPujas). */
+/** Transportista: GET /subastas/abiertas ya trae solo abiertas (sin estado ni totalPujas). */
+export function resumenSubastasDisponibles(subastas: SubastaAbierta[], now = new Date()) {
+  return {
+    abiertas: subastas.length,
+    cierranHoy: subastas.filter((s) => isToday(s.fechaCierre, now)).length,
+    sinPujar: subastas.filter((s) => !s.yaPuje).length,
   }
 }
 

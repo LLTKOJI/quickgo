@@ -10,7 +10,7 @@ import {
   resumenDocumentos,
   resumenEnvios,
   resumenFlota,
-  resumenSubastasAbiertas,
+  resumenSubastasDisponibles,
 } from '../api/kpis'
 import type { Kpi } from '../types'
 import { DocumentosPorVencer } from './DocumentosPorVencer'
@@ -41,7 +41,7 @@ export function TransportistaDashboard({ rol }: { rol: string }) {
           ...enviosKpi,
         },
         (() => {
-          const s = resumenSubastasAbiertas(subastas.data ?? [])
+          const s = resumenSubastasDisponibles(subastas.data ?? [])
           return {
             label: 'Subastas abiertas',
             icon: Gavel,

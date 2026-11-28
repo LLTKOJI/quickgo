@@ -2,14 +2,17 @@ import { createBrowserRouter, Navigate } from 'react-router'
 import { DashboardPage } from '@/features/dashboard'
 import { LoginPage } from '@/features/login'
 import { RegistroPage } from '@/features/registro'
+import { PublicarSubastaPage, PujarPage, SubastaDetallePage, SubastasPage } from '@/features/subastas'
 import { AppLayout } from '@/layouts/AppLayout'
 import { AuthLayout } from '@/layouts/AuthLayout'
 import { NAV_ITEMS } from '@/layouts/navigation'
 import { PlaceholderPage } from '@/layouts/PlaceholderPage'
 import { GuestOnly, RequireRole, RequireSession } from './guards'
 
-// Módulos del menú aún sin pantalla propia: se reemplazan a medida que se construyen.
-const moduleRoutes = NAV_ITEMS.filter((item) => item.path !== '/panel').map((item) => ({
+// Módulos con pantalla propia; el resto del menú usa PlaceholderPage hasta construirse.
+const CONSTRUIDOS = new Set(['/panel', '/subastas'])
+
+const moduleRoutes = NAV_ITEMS.filter((item) => !CONSTRUIDOS.has(item.path)).map((item) => ({
   path: item.path,
   element: (
     <RequireRole roles={item.roles}>
@@ -17,6 +20,42 @@ const moduleRoutes = NAV_ITEMS.filter((item) => item.path !== '/panel').map((ite
     </RequireRole>
   ),
 }))
+
+// Mismas reglas que las políticas EmpresaContratante / EmpresaTransportista de SubastasController.
+const subastasRoutes = [
+  {
+    path: '/subastas',
+    element: (
+      <RequireRole roles={['Admin', 'Despachador', 'Contratante']}>
+        <SubastasPage />
+      </RequireRole>
+    ),
+  },
+  {
+    path: '/subastas/nueva',
+    element: (
+      <RequireRole roles={['Admin', 'Contratante']} tipoEmpresa="Contratante">
+        <PublicarSubastaPage />
+      </RequireRole>
+    ),
+  },
+  {
+    path: '/subastas/:id',
+    element: (
+      <RequireRole roles={['Admin', 'Contratante']} tipoEmpresa="Contratante">
+        <SubastaDetallePage />
+      </RequireRole>
+    ),
+  },
+  {
+    path: '/subastas/:id/pujar',
+    element: (
+      <RequireRole roles={['Admin', 'Despachador']} tipoEmpresa="Transportista">
+        <PujarPage />
+      </RequireRole>
+    ),
+  },
+]
 
 export const router = createBrowserRouter([
   { path: '/', element: <Navigate to="/panel" replace /> },
@@ -37,7 +76,7 @@ export const router = createBrowserRouter([
         <AppLayout />
       </RequireSession>
     ),
-    children: [{ path: '/panel', element: <DashboardPage /> }, ...moduleRoutes],
+    children: [{ path: '/panel', element: <DashboardPage /> }, ...subastasRoutes, ...moduleRoutes],
   },
   { path: '*', element: <Navigate to="/panel" replace /> },
 ])

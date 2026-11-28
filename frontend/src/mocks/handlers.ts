@@ -1,5 +1,19 @@
 import { ApiError } from '@/lib/http'
-import { DEMO_PASSWORD, demoUsers, documentosPorVencer, envios, subastas, vehiculos } from './data'
+import type { PujaDetalle, Subasta, SubastaAbierta } from '@/features/subastas/types'
+import {
+  conductores,
+  DEMO_PASSWORD,
+  demoUsers,
+  direcciones,
+  documentosPorVencer,
+  envios,
+  MI_EMPRESA,
+  monedas,
+  pujas,
+  subastas,
+  tiposVehiculo,
+  vehiculos,
+} from './data'
 
 interface MockOptions {
   method: string
@@ -74,15 +88,126 @@ export async function mockRequest<T>(path: string, { method, body, token }: Mock
     return found as T
   }
 
+  // ---------- Subastas (mismas reglas que SubastasController / SubastaPujaService) ----------
+
   if (route === 'GET /subastas/abiertas') {
     requireRole(token, ['Admin', 'Despachador'])
-    return subastas.filter((item) => item.estado === 'Abierta') as T
+    const tipo = params.get('tipoVehiculoId')
+    return subastas
+      .filter((item) => abierta(item) && (!tipo || item.tipoVehiculoId === tipo))
+      .map(toAbierta) as T
   }
 
   if (route === 'GET /subastas/mias') {
     requireRole(token, ['Contratante'])
     const estado = params.get('estado')
-    return subastas.filter((item) => !estado || item.estado === estado) as T
+    return subastas.map(conConteo).filter((item) => !estado || item.estado === estado) as T
+  }
+
+  if (route === 'POST /subastas') {
+    requireRole(token, ['Contratante'])
+    const request = body as Omit<Subasta, 'id' | 'estado' | 'totalPujas' | 'envioId' | 'tipoVehiculo'>
+    if (new Date(request.fechaCierre).getTime() <= Date.now()) {
+      throw validacion('FechaCierre', 'La fecha de cierre debe estar en el futuro.')
+    }
+    const nueva: Subasta = {
+      ...request,
+      id: crypto.randomUUID(),
+      tipoVehiculo: tiposVehiculo.find((t) => t.id === request.tipoVehiculoId)?.nombre ?? '',
+      estado: 'Abierta',
+      totalPujas: 0,
+      envioId: null,
+    }
+    subastas.unshift(nueva)
+    return nueva as T
+  }
+
+  const subastaMatch = url.pathname.match(/^\/subastas\/([^/]+)(?:\/(.+))?$/)
+  if (subastaMatch) {
+    const [, id, accion = ''] = subastaMatch
+    const subasta = subastas.find((item) => item.id === id)
+    if (!subasta) throw new ApiError(404, 'No encontrada', 'La subasta no existe.')
+    vencerSiCorresponde(subasta)
+    const key = `${method} ${accion}`
+
+    if (key === 'GET ') {
+      requireRole(token, ['Contratante'])
+      return conConteo(subasta) as T
+    }
+    if (key === 'GET pujas') {
+      requireRole(token, ['Contratante'])
+      return pujas.filter((p) => p.subastaId === id).sort((a, b) => a.monto - b.monto) as T
+    }
+    if (key === 'GET mejor-oferta') {
+      requireRole(token, ['Admin', 'Despachador', 'Contratante'])
+      const mejor = mejorOferta(id)
+      const mia = pujas.find((p) => p.subastaId === id && p.empresaId === MI_EMPRESA.id && p.estado === 'Activa')
+      return { subastaId: id, monto: mejor, monedaCodigo: subasta.monedaCodigo, esMia: mia != null && mia.monto === mejor } as T
+    }
+    if (key === 'POST pujas') {
+      requireRole(token, ['Admin', 'Despachador'])
+      if (!abierta(subasta)) throw new ApiError(409, 'Transición inválida', 'La subasta no está abierta.')
+      const request = body as { conductorId: string; monto: number; mensaje: string | null }
+      if (request.monto > subasta.precioMaximo) throw validacion('Monto', 'El monto no puede ser mayor al precio máximo.')
+      if (pujas.some((p) => p.subastaId === id && p.empresaId === MI_EMPRESA.id)) {
+        throw new ApiError(409, 'Puja duplicada', 'Tu empresa ya tiene una puja en esta subasta.')
+      }
+      const conductor = conductores.find((c) => c.id === request.conductorId)
+      if (!conductor) throw validacion('ConductorId', 'El conductor no es de tu empresa o no está activo.')
+      const puja: PujaDetalle = {
+        id: crypto.randomUUID(),
+        subastaId: id,
+        empresaId: MI_EMPRESA.id,
+        empresaNombre: MI_EMPRESA.nombre,
+        conductorId: conductor.id,
+        conductorNombre: conductor.nombreCompleto,
+        monto: request.monto,
+        mensaje: request.mensaje,
+        estado: 'Activa',
+      }
+      pujas.push(puja)
+      return { id: puja.id, subastaId: id, conductorId: puja.conductorId, monto: puja.monto, mensaje: puja.mensaje, estado: 'Activa' } as T
+    }
+    if (key === 'DELETE pujas/mia') {
+      requireRole(token, ['Admin', 'Despachador'])
+      const mia = pujas.find((p) => p.subastaId === id && p.empresaId === MI_EMPRESA.id && p.estado === 'Activa')
+      if (!mia) throw new ApiError(404, 'No encontrada', 'No tienes una puja activa en esta subasta.')
+      mia.estado = 'Retirada'
+      return null as T
+    }
+    if (key === 'PATCH cancelar') {
+      requireRole(token, ['Contratante'])
+      if (subasta.estado !== 'Abierta') throw new ApiError(409, 'Transición inválida', 'Solo se puede cancelar una subasta Abierta.')
+      subasta.estado = 'Cancelada'
+      return conConteo(subasta) as T
+    }
+    if (key === 'PATCH adjudicar') {
+      requireRole(token, ['Contratante'])
+      if (subasta.estado !== 'Abierta') throw new ApiError(409, 'Transición inválida', 'Solo se puede adjudicar una subasta Abierta.')
+      const { pujaId } = body as { pujaId: string }
+      const delaSubasta = pujas.filter((p) => p.subastaId === id)
+      const ganadora = delaSubasta.find((p) => p.id === pujaId)
+      if (!ganadora) throw new ApiError(404, 'No encontrada', 'La puja no existe en esta subasta.')
+      if (ganadora.estado !== 'Activa') throw new ApiError(409, 'Transición inválida', 'La puja seleccionada no está activa.')
+      for (const p of delaSubasta) if (p.estado === 'Activa') p.estado = p.id === pujaId ? 'Ganadora' : 'Perdedora'
+      subasta.estado = 'Adjudicada'
+      subasta.envioId = crypto.randomUUID()
+      return conConteo(subasta) as T
+    }
+  }
+
+  if (route === 'GET /catalogos/tipos-vehiculo') return tiposVehiculo as T
+  if (route === 'GET /catalogos/monedas') return monedas as T
+
+  if (route === 'GET /direcciones') {
+    requireRole(token, ['Admin', 'Despachador', 'Contratante'])
+    return direcciones as T
+  }
+
+  if (route === 'GET /conductores') {
+    requireRole(token, ['Admin', 'Despachador', 'Conductor'])
+    const estado = params.get('estado')
+    return conductores.filter((c) => !estado || c.estado === estado) as T
   }
 
   if (route === 'GET /vehiculos') {
@@ -97,4 +222,49 @@ export async function mockRequest<T>(path: string, { method, body, token }: Mock
   }
 
   throw new ApiError(404, 'No encontrado', `El modo demostración no implementa ${route}.`)
+}
+
+// ---------- Ayudas de subastas ----------
+
+function validacion(campo: string, mensaje: string): ApiError {
+  const key = campo[0].toLowerCase() + campo.slice(1)
+  return new ApiError(400, 'Datos inválidos', mensaje, { [key]: [mensaje] })
+}
+
+function abierta(subasta: Subasta): boolean {
+  return subasta.estado === 'Abierta' && new Date(subasta.fechaCierre).getTime() > Date.now()
+}
+
+/** Igual que SubastaCierreService: una abierta con fecha pasada pasa a Vencida. */
+function vencerSiCorresponde(subasta: Subasta) {
+  if (subasta.estado === 'Abierta' && new Date(subasta.fechaCierre).getTime() <= Date.now()) subasta.estado = 'Vencida'
+}
+
+function mejorOferta(subastaId: string): number | null {
+  const activas = pujas.filter((p) => p.subastaId === subastaId && p.estado === 'Activa').map((p) => p.monto)
+  return activas.length ? Math.min(...activas) : null
+}
+
+function conConteo(subasta: Subasta): Subasta {
+  vencerSiCorresponde(subasta)
+  return { ...subasta, totalPujas: pujas.filter((p) => p.subastaId === subasta.id).length }
+}
+
+function toAbierta(subasta: Subasta): SubastaAbierta {
+  const ciudad = (id: string) => direcciones.find((d) => d.id === id)?.ciudadNombre ?? ''
+  return {
+    id: subasta.id,
+    tipoVehiculoId: subasta.tipoVehiculoId,
+    tipoVehiculo: subasta.tipoVehiculo,
+    origenCiudad: ciudad(subasta.origenDireccionId),
+    destinoCiudad: ciudad(subasta.destinoDireccionId),
+    descripcion: subasta.descripcion,
+    pesoKg: subasta.pesoKg,
+    volumenM3: subasta.volumenM3,
+    precioMaximo: subasta.precioMaximo,
+    monedaCodigo: subasta.monedaCodigo,
+    fechaCierre: subasta.fechaCierre,
+    mejorOferta: mejorOferta(subasta.id),
+    yaPuje: pujas.some((p) => p.subastaId === subasta.id && p.empresaId === MI_EMPRESA.id && p.estado !== 'Retirada'),
+  }
 }

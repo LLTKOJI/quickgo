@@ -1,6 +1,13 @@
 import type { EnvioDetalle } from '@/features/envios/types'
 import type { LoginResponse } from '@/features/login/types'
-import type { Subasta } from '@/features/subastas/types'
+import type {
+  ConductorOpcion,
+  DireccionOpcion,
+  MonedaOpcion,
+  PujaDetalle,
+  Subasta,
+  TipoVehiculoOpcion,
+} from '@/features/subastas/types'
 import type { DocumentoPorVencer, Vehiculo } from '@/features/vehiculos/types'
 
 /** Datos de demostración. Las fechas son relativas al momento de carga. */
@@ -97,22 +104,80 @@ export const documentosPorVencer: DocumentoPorVencer[] = [
   { documentoId: 'doc-3', vehiculoId: 'v-HND-1175', placa: 'HND-1175', tipo: 'Seguro', numero: 'SEG-2026-8841', fechaVencimiento: days(21), diasRestantes: 21, vencido: false },
 ]
 
+// ---------- Subastas ----------
+
+/** Empresa del usuario transportista de demostración (admin@ / despacho@). */
+export const MI_EMPRESA = { id: 'e-transportes-ejemplo', nombre: 'Transportes Ejemplo' }
+
+export const tiposVehiculo: TipoVehiculoOpcion[] = [
+  { id: 'tv-camion', nombre: 'Camión de carga', capacidadKg: 10000, largoM: 7.2, anchoM: 2.4, altoM: 2.2, volumenMaxM3: 38 },
+  { id: 'tv-furgon', nombre: 'Cabezal con furgón', capacidadKg: 28000, largoM: 13.6, anchoM: 2.5, altoM: 2.7, volumenMaxM3: 76 },
+  { id: 'tv-plataforma', nombre: 'Plataforma abierta', capacidadKg: 25000, largoM: 12.2, anchoM: 2.5, altoM: 0, volumenMaxM3: 0 },
+  { id: 'tv-camabaja', nombre: 'Cama baja', capacidadKg: 40000, largoM: 14.6, anchoM: 3, altoM: 0, volumenMaxM3: 0 },
+]
+
+export const monedas: MonedaOpcion[] = [
+  { codigo: 'HNL', nombre: 'Lempira', simbolo: 'L' },
+  { codigo: 'USD', nombre: 'Dólar estadounidense', simbolo: '$' },
+]
+
+const direccion = (base: typeof SPS, callePrincipal: string, coloniaSector: string | null): DireccionOpcion => ({
+  id: base.id,
+  clienteId: null,
+  ciudadId: `c-${base.id}`,
+  ciudadNombre: base.texto,
+  callePrincipal,
+  numeroExterior: null,
+  coloniaSector,
+  referencia: null,
+  lat: 0,
+  lng: 0,
+})
+
+/** Direcciones de la empresa cliente (Agro Insumos). */
+export const direcciones: DireccionOpcion[] = [
+  direccion(SPS, 'Bodega central, 3 calle', 'Col. Trejo'),
+  direccion(TGU, 'Centro de distribución, Blvd. del Norte', null),
+  direccion(PCO, 'Terminal portuaria', 'Zona libre'),
+  direccion(CMY, 'Bodega Comayagua, CA-5 km 82', null),
+  direccion(CHO, 'Bodega sur, salida a San Marcos', null),
+  direccion(LCE, 'Almacén La Ceiba, 1 avenida', 'Barrio El Centro'),
+]
+
+export const conductores: ConductorOpcion[] = [
+  ['k-mc', 'Marco Antonio Castillo', 'Interno'],
+  ['k-jm', 'José Mejía', 'Interno'],
+  ['k-kr', 'Karla Rivera', 'Interno'],
+  ['k-rd', 'Rubén Díaz', 'Externo'],
+].map(([id, nombreCompleto, tipoConductor]) => ({
+  id,
+  nombreCompleto,
+  telefono: null,
+  email: null,
+  tipoConductor: tipoConductor as ConductorOpcion['tipoConductor'],
+  licencia: '0801-1990-00000',
+  venceLicencia: days(400),
+  estado: 'Activo',
+  tieneAcceso: false,
+}))
+
 function subasta(
   id: string,
   descripcion: string,
-  tipoVehiculo: string,
+  tipoVehiculoId: string,
   pesoKg: number,
   precioMaximo: number,
   fechaCierre: string,
   estado: Subasta['estado'],
-  totalPujas: number,
+  origen = SPS,
+  destino = TGU,
 ): Subasta {
   return {
     id,
-    tipoVehiculoId: 'tv-0',
-    tipoVehiculo,
-    origenDireccionId: SPS.id,
-    destinoDireccionId: TGU.id,
+    tipoVehiculoId,
+    tipoVehiculo: tiposVehiculo.find((t) => t.id === tipoVehiculoId)!.nombre,
+    origenDireccionId: origen.id,
+    destinoDireccionId: destino.id,
     descripcion,
     pesoKg,
     volumenM3: null,
@@ -120,15 +185,53 @@ function subasta(
     monedaCodigo: 'HNL',
     fechaCierre,
     estado,
-    totalPujas,
+    totalPujas: 0,
     envioId: estado === 'Adjudicada' ? envios[0].id : null,
   }
 }
 
 export const subastas: Subasta[] = [
-  subasta('0148aa00-0000-4000-8000-000000000001', 'Granos básicos, a granel', 'Cabezal con furgón', 22000, 38000, hours(2.2), 'Abierta', 5),
-  subasta('0147bb00-0000-4000-8000-000000000002', 'Fertilizante en sacos', 'Camión de carga', 12000, 21500, hours(9), 'Abierta', 3),
-  subasta('0145cc00-0000-4000-8000-000000000003', 'Maquinaria agrícola', 'Plataforma abierta', 18000, 45000, hours(40), 'Abierta', 1),
-  subasta('0142dd00-0000-4000-8000-000000000004', 'Café pergamino', 'Cabezal con furgón', 20000, 34000, hours(-20), 'Adjudicada', 6),
-  subasta('0139ee00-0000-4000-8000-000000000005', 'Insumos veterinarios', 'Camión de carga', 6000, 14000, hours(-50), 'Vencida', 0),
+  subasta('0148aa00-0000-4000-8000-000000000001', 'Granos básicos, a granel', 'tv-furgon', 22000, 38000, hours(2.2), 'Abierta'),
+  subasta('0147bb00-0000-4000-8000-000000000002', 'Fertilizante en sacos', 'tv-camion', 9000, 21500, hours(9), 'Abierta', PCO, CMY),
+  subasta('0145cc00-0000-4000-8000-000000000003', 'Maquinaria agrícola', 'tv-plataforma', 18000, 45000, hours(40), 'Abierta', CHO, LCE),
+  subasta('0142dd00-0000-4000-8000-000000000004', 'Café pergamino', 'tv-furgon', 20000, 34000, hours(-20), 'Adjudicada'),
+  subasta('0139ee00-0000-4000-8000-000000000005', 'Insumos veterinarios', 'tv-camion', 6000, 14000, hours(-50), 'Vencida', CMY, TGU),
+]
+
+const COMPETENCIA = ['Logística Cascada', 'Fletes del Norte', 'Carga Rápida HN', 'Conductor independiente', 'Transportes Valle']
+
+/** Pujas de otras empresas; montos descendentes por debajo del precio máximo. */
+function generarPujas(s: Subasta, cantidad: number, incluirMia: number | null): PujaDetalle[] {
+  const lista: PujaDetalle[] = Array.from({ length: cantidad }, (_, index) => ({
+    id: `p-${s.id.slice(0, 4)}-${index}`,
+    subastaId: s.id,
+    empresaId: `e-${index}`,
+    empresaNombre: COMPETENCIA[index % COMPETENCIA.length],
+    conductorId: `k-ext-${index}`,
+    conductorNombre: ['R. Flores', 'L. Ordóñez', 'C. Martínez', 'D. Paz', 'A. Zelaya'][index % 5],
+    monto: Math.round(s.precioMaximo * (0.99 - index * 0.025)),
+    mensaje: index === 0 ? 'Disponible para cargar desde las 6:00. Seguro de carga incluido.' : null,
+    estado: s.estado === 'Adjudicada' ? (index === cantidad - 1 ? 'Ganadora' : 'Perdedora') : 'Activa',
+  }))
+  if (incluirMia != null) {
+    lista.push({
+      id: `p-${s.id.slice(0, 4)}-mia`,
+      subastaId: s.id,
+      empresaId: MI_EMPRESA.id,
+      empresaNombre: MI_EMPRESA.nombre,
+      conductorId: 'k-mc',
+      conductorNombre: 'Marco Antonio Castillo',
+      monto: incluirMia,
+      mensaje: 'Unidad con GPS y seguro de carga vigente.',
+      estado: 'Activa',
+    })
+  }
+  return lista
+}
+
+export const pujas: PujaDetalle[] = [
+  ...generarPujas(subastas[0], 4, 34800),
+  ...generarPujas(subastas[1], 3, null),
+  ...generarPujas(subastas[2], 0, null),
+  ...generarPujas(subastas[3], 6, null),
 ]
