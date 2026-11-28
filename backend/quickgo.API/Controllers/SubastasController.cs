@@ -30,9 +30,9 @@ public class SubastasController : ApiControllerBase {
     }
 
     [HttpPost]
-    [Authorize(Roles = "Contratante")]
+    [Authorize(Policy = Politicas.EmpresaContratante)]
     [EndpointSummary("Publicar subasta")]
-    [EndpointDescription("Roles: Contratante. Crea una subasta en estado Abierta. Origen/destino deben ser direcciones de la empresa del token. Tipo de vehiculo y moneda deben existir.")]
+    [EndpointDescription("Empresa cliente (Admin o Contratante). Crea una subasta en estado Abierta. Origen/destino deben ser direcciones de la empresa del token. Tipo de vehiculo y moneda deben existir.")]
     [ProducesResponseType(typeof(SubastaResponseDto), StatusCodes.Status201Created)]
     [ProducesResponseType(typeof(ValidationProblemDetails), StatusCodes.Status400BadRequest)]
     [ProducesResponseType(StatusCodes.Status401Unauthorized)]
@@ -52,9 +52,9 @@ public class SubastasController : ApiControllerBase {
     }
 
     [HttpGet("mias")]
-    [Authorize(Roles = "Contratante")]
+    [Authorize(Policy = Politicas.EmpresaContratante)]
     [EndpointSummary("Listar mis subastas")]
-    [EndpointDescription("Roles: Contratante. Devuelve subastas de la empresa del token. Filtro opcional por estado. Aplica cierre automatico de subastas vencidas antes de responder.")]
+    [EndpointDescription("Empresa cliente (Admin o Contratante). Devuelve subastas de la empresa del token. Filtro opcional por estado. Aplica cierre automatico de subastas vencidas antes de responder.")]
     [ProducesResponseType(typeof(IEnumerable<SubastaResponseDto>), StatusCodes.Status200OK)]
     [ProducesResponseType(StatusCodes.Status401Unauthorized)]
     [ProducesResponseType(StatusCodes.Status403Forbidden)]
@@ -67,9 +67,9 @@ public class SubastasController : ApiControllerBase {
     }
 
     [HttpGet("abiertas")]
-    [Authorize(Roles = "Admin,Despachador")]
+    [Authorize(Policy = Politicas.EmpresaTransportista)]
     [EndpointSummary("Listar subastas abiertas")]
-    [EndpointDescription("Roles: Admin, Despachador (transportista). Lista subastas abiertas disponibles para pujar. Filtro opcional por tipoVehiculoId. Aplica cierre automatico de vencidas.")]
+    [EndpointDescription("Empresa transportista (Admin o Despachador). Lista subastas abiertas disponibles para pujar. Filtro opcional por tipoVehiculoId. Aplica cierre automatico de vencidas.")]
     [ProducesResponseType(typeof(IEnumerable<SubastaResponseDto>), StatusCodes.Status200OK)]
     [ProducesResponseType(StatusCodes.Status401Unauthorized)]
     [ProducesResponseType(StatusCodes.Status403Forbidden)]
@@ -77,9 +77,9 @@ public class SubastasController : ApiControllerBase {
         => Responder(await _pujaService.ListarAbiertasAsync(tipoVehiculoId, ct));
 
     [HttpGet("{id:guid}")]
-    [Authorize(Roles = "Contratante")]
+    [Authorize(Policy = Politicas.EmpresaContratante)]
     [EndpointSummary("Obtener subasta por id")]
-    [EndpointDescription("Roles: Contratante dueno. Devuelve el detalle de la subasta. Si es de otra empresa responde 404.")]
+    [EndpointDescription("Empresa cliente (Admin o Contratante) dueña. Devuelve el detalle de la subasta. Si es de otra empresa responde 404.")]
     [ProducesResponseType(typeof(SubastaResponseDto), StatusCodes.Status200OK)]
     [ProducesResponseType(StatusCodes.Status401Unauthorized)]
     [ProducesResponseType(StatusCodes.Status403Forbidden)]
@@ -94,9 +94,9 @@ public class SubastasController : ApiControllerBase {
     }
 
     [HttpPatch("{id:guid}/cancelar")]
-    [Authorize(Roles = "Contratante")]
+    [Authorize(Policy = Politicas.EmpresaContratante)]
     [EndpointSummary("Cancelar subasta")]
-    [EndpointDescription("Roles: Contratante dueno. Solo se puede cancelar una subasta Abierta.")]
+    [EndpointDescription("Empresa cliente (Admin o Contratante) dueña. Solo se puede cancelar una subasta Abierta.")]
     [ProducesResponseType(typeof(SubastaResponseDto), StatusCodes.Status200OK)]
     [ProducesResponseType(StatusCodes.Status401Unauthorized)]
     [ProducesResponseType(StatusCodes.Status403Forbidden)]
@@ -114,9 +114,9 @@ public class SubastasController : ApiControllerBase {
     }
 
     [HttpPost("{id:guid}/pujas")]
-    [Authorize(Roles = "Admin,Despachador")]
+    [Authorize(Policy = Politicas.EmpresaTransportista)]
     [EndpointSummary("Crear puja")]
-    [EndpointDescription("Roles: Admin, Despachador (transportista). Crea una puja en una subasta abierta. El monto debe ser menor o igual al precio maximo y menor a la mejor oferta activa.")]
+    [EndpointDescription("Empresa transportista (Admin o Despachador). Crea una puja en una subasta abierta. El monto debe ser menor o igual al precio maximo y menor a la mejor oferta activa.")]
     [ProducesResponseType(typeof(PujaResponse), StatusCodes.Status201Created)]
     [ProducesResponseType(typeof(ValidationProblemDetails), StatusCodes.Status400BadRequest)]
     [ProducesResponseType(StatusCodes.Status401Unauthorized)]
@@ -138,9 +138,9 @@ public class SubastasController : ApiControllerBase {
         => Responder(await _pujaService.MejorOfertaAsync(id, ct));
 
     [HttpDelete("{id:guid}/pujas/mia")]
-    [Authorize(Roles = "Admin,Despachador")]
+    [Authorize(Policy = Politicas.EmpresaTransportista)]
     [EndpointSummary("Retirar mi puja")]
-    [EndpointDescription("Roles: Admin, Despachador (transportista). Retira la puja activa de la empresa autenticada en la subasta.")]
+    [EndpointDescription("Empresa transportista (Admin o Despachador). Retira la puja activa de la empresa autenticada en la subasta.")]
     [ProducesResponseType(StatusCodes.Status204NoContent)]
     [ProducesResponseType(StatusCodes.Status401Unauthorized)]
     [ProducesResponseType(StatusCodes.Status403Forbidden)]
@@ -154,9 +154,9 @@ public class SubastasController : ApiControllerBase {
     }
 
     [HttpGet("{id:guid}/pujas")]
-    [Authorize(Roles = "Contratante")]
+    [Authorize(Policy = Politicas.EmpresaContratante)]
     [EndpointSummary("Listar pujas de la subasta")]
-    [EndpointDescription("Roles: Contratante dueno. Devuelve las pujas de la subasta.")]
+    [EndpointDescription("Empresa cliente (Admin o Contratante) dueña. Devuelve las pujas de la subasta.")]
     [ProducesResponseType(typeof(IEnumerable<PujaResponse>), StatusCodes.Status200OK)]
     [ProducesResponseType(StatusCodes.Status401Unauthorized)]
     [ProducesResponseType(StatusCodes.Status403Forbidden)]
@@ -165,9 +165,9 @@ public class SubastasController : ApiControllerBase {
         => Responder(await _pujaService.VerPujasAsync(id, ct));
 
     [HttpPatch("{id:guid}/adjudicar")]
-    [Authorize(Roles = "Contratante")]
+    [Authorize(Policy = Politicas.EmpresaContratante)]
     [EndpointSummary("Adjudicar subasta")]
-    [EndpointDescription("Roles: Contratante dueno. Adjudica la subasta a la puja ganadora. Crea el envio en la empresa transportista ganadora y marca la subasta como Adjudicada.")]
+    [EndpointDescription("Empresa cliente (Admin o Contratante) dueña. Adjudica la subasta a la puja ganadora. Crea el envio en la empresa transportista ganadora y marca la subasta como Adjudicada.")]
     [ProducesResponseType(typeof(SubastaResponseDto), StatusCodes.Status200OK)]
     [ProducesResponseType(typeof(ValidationProblemDetails), StatusCodes.Status400BadRequest)]
     [ProducesResponseType(StatusCodes.Status401Unauthorized)]

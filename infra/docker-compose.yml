@@ -1,3 +1,4 @@
+name: quickgo
 # infra/docker-compose.yml
 services:
   quickgo-postgres:
