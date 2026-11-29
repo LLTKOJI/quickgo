@@ -28,13 +28,15 @@ public class SubastaPujaService
         var subastas = await _repo.ListarAbiertasParaEmpresaAsync(empresaId, tipoVehiculoId);
         var ids = subastas.Select(s => s.Id).ToList();
         var mejores = await _repo.ObtenerMejoresOfertasAsync(ids);
-        var yaPuje = await _repo.ObtenerSubastasPujadasPorEmpresaAsync(empresaId, ids);
+        var estadosPujas = await _repo.ObtenerEstadosPujasPorEmpresaAsync(empresaId, ids);
         var resp = subastas.Select(s => new SubastaAbiertaResponse
         {
             Id = s.Id, TipoVehiculoId = s.TipoVehiculoId, TipoVehiculo = s.TipoVehiculo?.Nombre ?? "",
             OrigenCiudad = s.OrigenDireccion?.Ciudad?.Nombre ?? "", DestinoCiudad = s.DestinoDireccion?.Ciudad?.Nombre ?? "",
             Descripcion = s.Descripcion, PesoKg = s.PesoKg, VolumenM3 = s.VolumenM3, PrecioMaximo = s.PrecioMaximo,
-            MonedaCodigo = s.MonedaCodigo, FechaCierre = s.FechaCierre, MejorOferta = mejores.TryGetValue(s.Id, out var m) ? m : null, YaPuje = yaPuje.Contains(s.Id)
+            MonedaCodigo = s.MonedaCodigo, FechaCierre = s.FechaCierre, MejorOferta = mejores.TryGetValue(s.Id, out var m) ? m : null,
+            YaPuje = estadosPujas.ContainsKey(s.Id),
+            EstadoMiPuja = estadosPujas.TryGetValue(s.Id, out var estado) ? estado : null
         }).ToList();
         return Resultado<List<SubastaAbiertaResponse>>.Ok(resp);
     }

@@ -43,6 +43,6 @@ public class AuthService {
         var token = _tokens.Generar(usuario.Id, usuario.EmpresaId, rol, usuario.Empresa.Tipo);
 
         return Resultado<LoginResponse>.Ok(new LoginResponse(
-            token.Token, token.ExpiraEn, usuario.NombreCompleto, rol, usuario.Empresa.Tipo));
+            token.Token, token.ExpiraEn, usuario.NombreCompleto, rol, usuario.Empresa.Tipo, usuario.Empresa.NombreComercial));
     }
 }

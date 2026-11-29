@@ -34,7 +34,8 @@ public record LoginResponse(
     DateTimeOffset ExpiraEn,
     string NombreCompleto,
     string Rol,
-    TipoEmpresa TipoEmpresa);
+    TipoEmpresa TipoEmpresa,
+    string EmpresaNombre);
 
 // ---------- B1-03 Roles y usuarios ----------
 public record RolResponse(Guid Id, string Nombre, string? Descripcion);
@@ -101,6 +102,10 @@ public record ConductorFiltroQuery {
 public record ConductorResponse(
     Guid Id,
     string NombreCompleto,
+    string PrimerNombre,
+    string? SegundoNombre,
+    string PrimerApellido,
+    string? SegundoApellido,
     string? Telefono,
     string? Email,
     TipoConductor TipoConductor,

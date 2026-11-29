@@ -135,6 +135,7 @@ postgres_data/
 *.db
 
 # ---------- Archivos temporales ----------
+/_revisar/
 *.tmp
 *.temp
 *.swp

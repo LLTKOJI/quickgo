@@ -131,12 +131,11 @@ public class SubastaRepository : ISubastaRepository {
             .ToDictionaryAsync(x => x.SubastaId, x => x.Monto);
     }
 
-    public async Task<HashSet<Guid>> ObtenerSubastasPujadasPorEmpresaAsync(Guid empresaId, IEnumerable<Guid> subastaIds) {
+    public Task<Dictionary<Guid, EstadoPuja>> ObtenerEstadosPujasPorEmpresaAsync(Guid empresaId, IEnumerable<Guid> subastaIds) {
         var ids = subastaIds.ToList();
-        var pujadas = await _context.Pujas.IgnoreQueryFilters()
-            .Where(p => p.EmpresaId == empresaId && ids.Contains(p.SubastaId) && p.Estado != EstadoPuja.Retirada)
-            .Select(p => p.SubastaId).Distinct().ToListAsync();
-        return pujadas.ToHashSet();
+        return _context.Pujas.IgnoreQueryFilters()
+            .Where(p => p.EmpresaId == empresaId && ids.Contains(p.SubastaId))
+            .ToDictionaryAsync(p => p.SubastaId, p => p.Estado);
     }
 
     public Task<Subasta?> GetAbiertaByIdAsync(Guid id) =>

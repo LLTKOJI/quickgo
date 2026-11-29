@@ -1,0 +1,101 @@
+import { useState } from 'react'
+import { Search } from 'lucide-react'
+import { Link } from 'react-router'
+import { Alert } from '@/components/ui/Alert'
+import { Button, ButtonLink } from '@/components/ui/Button'
+import { PageHeader } from '@/components/ui/PageHeader'
+import { Skeleton } from '@/components/ui/Skeleton'
+import { StatusChip } from '@/components/ui/StatusChip'
+import { Table, TableBody, TableCell, TableHead, TableHeaderCell, TableRow } from '@/components/ui/Table'
+import { getSession } from '@/lib/session'
+import { formatRelativeDateTime, shortCode } from '@/lib/format'
+import { useEnvios } from '../api/envios.queries'
+import { estadoVisualEnvio } from '../estado'
+
+export default function EnviosLista() {
+  const gestiona = ['Admin', 'Despachador'].includes(getSession()?.rol ?? '')
+  const [busqueda, setBusqueda] = useState('')
+  const envios = useEnvios()
+  const lista = envios.data ?? []
+  const filtro = busqueda.trim().toLocaleLowerCase()
+  const filas = lista.map((envio) => ({ envio, estado: estadoVisualEnvio(envio) })).filter(({ envio, estado }) =>
+    [envio.id, envio.clienteNombre, envio.vehiculoPlaca, envio.conductorNombre, envio.estado, estado.label]
+      .some((valor) => valor?.toLocaleLowerCase().includes(filtro)),
+  )
+
+  return (
+    <div className="flex flex-col gap-6">
+      <PageHeader
+        title="Envíos"
+        description="Consulta los envíos y su estado actual."
+        actions={gestiona && <ButtonLink to="/envios/nuevo">Nuevo envío</ButtonLink>}
+      />
+      <div className="relative">
+        <Search aria-hidden className="absolute left-3 top-1/2 size-5 -translate-y-1/2 text-asfalto-3" />
+        <input
+          aria-label="Buscar envíos"
+          type="search"
+          placeholder="Buscar por código, cliente, unidad, conductor o estado..."
+          className="h-12 w-full rounded-control border border-linea bg-white pl-10 pr-4 text-body outline-none focus:ring-2 focus:ring-ambar"
+          value={busqueda}
+          onChange={(event) => setBusqueda(event.target.value)}
+        />
+      </div>
+      {envios.isError ? (
+        <div className="flex flex-col items-start gap-4">
+          <Alert tone="error">{envios.error.message}</Alert>
+          <Button variant="secondary" onClick={() => void envios.refetch()}>Reintentar</Button>
+        </div>
+      ) : (
+        <div className="overflow-x-auto rounded-card border border-linea bg-white">
+          <Table>
+            <TableHead>
+              <TableHeaderCell>Código</TableHeaderCell>
+              <TableHeaderCell>Ruta</TableHeaderCell>
+              <TableHeaderCell>Unidad / conductor</TableHeaderCell>
+              <TableHeaderCell>Estado</TableHeaderCell>
+              <TableHeaderCell className="text-right">Programado</TableHeaderCell>
+            </TableHead>
+            <TableBody>
+              {envios.isPending ? (
+                Array.from({ length: 4 }, (_, index) => (
+                  <TableRow key={index}>
+                    {Array.from({ length: 5 }, (__, cell) => (
+                      <TableCell key={cell}><Skeleton className="h-4 w-full max-w-32" /></TableCell>
+                    ))}
+                  </TableRow>
+                ))
+              ) : filas.length === 0 ? (
+                <TableRow>
+                  <TableCell colSpan={5} className="py-12 text-center text-asfalto-3">
+                    {lista.length === 0 ? 'No hay envíos registrados.' : 'No hay envíos que coincidan con la búsqueda.'}
+                  </TableCell>
+                </TableRow>
+              ) : filas.map(({ envio, estado }) => (
+                <TableRow key={envio.id}>
+                  <TableCell className="whitespace-nowrap font-mono font-medium">
+                    <Link className="underline" to={`/envios/${envio.id}`}>{shortCode(envio.id)}</Link>
+                  </TableCell>
+                  <TableCell className="min-w-56">
+                    <div className="font-medium">{envio.origenTexto || '—'} → {envio.destinoTexto || '—'}</div>
+                    <span className="text-asfalto-3">{envio.clienteNombre}</span>
+                  </TableCell>
+                  <TableCell className="whitespace-nowrap">
+                    <span className="font-mono font-medium">{envio.vehiculoPlaca ?? 'Sin unidad'}</span>
+                    <span className="text-asfalto-3"> · {envio.conductorNombre ?? 'Sin conductor'}</span>
+                  </TableCell>
+                  <TableCell><StatusChip tone={estado.tone} label={estado.label} /></TableCell>
+                  <TableCell className="whitespace-nowrap text-right font-mono">
+                    <time dateTime={envio.fechaProgramada} title={new Date(envio.fechaProgramada).toLocaleString('es-HN')}>
+                      {formatRelativeDateTime(envio.fechaProgramada)}
+                    </time>
+                  </TableCell>
+                </TableRow>
+              ))}
+            </TableBody>
+          </Table>
+        </div>
+      )}
+    </div>
+  )
+}

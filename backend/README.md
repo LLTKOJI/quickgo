@@ -10,50 +10,36 @@ backend/
 |-- quickgo.API/             Controllers, JWT, filtro por empresa, Program.cs.
 |-- quickgo.Tests/           Pruebas xUnit (aislamiento entre empresas, roles, conductores).
 |-- probar-todo.ps1          Prueba HTTP de punta a punta de todas las historias existentes.
+|-- Dockerfile              Compila con el SDK .NET y ejecuta la API sobre Alpine.
 |-- global.json              Fija la version del SDK (10.0.401).
 \-- quickgo.slnx             Solucion.
 ```
 
 ## Requisitos
 
-- [.NET SDK 10.0.401](https://dotnet.microsoft.com/download) (ver `global.json`)
-- Docker (para PostgreSQL)
-- Opcional: `dotnet tool install --global dotnet-ef` si vas a crear migraciones
+- Docker con Compose. En este equipo: Docker Desktop 4.49.0 con Hyper-V, sin WSL.
+- El Dockerfile usa **.NET SDK 10.0.401** y **ASP.NET Core 10.0.15 sobre Alpine 3.24**. PostgreSQL es **16.16**.
+- El SDK local solo se necesita para pruebas .NET o herramientas de desarrollo fuera de Docker.
 
 ## Puesta en marcha
 
-### Opcion rapida (recomendada para desarrollo local)
+Desde la raíz del repositorio:
 
-No necesitas crear `.env` para la API en Development: `appsettings.Development.json` ya trae una conexion por defecto a `localhost:5433` y `MigrarAlIniciar=true`.
-
-```bash
-# 1) PostgreSQL (desde la raiz del repo)
-cd infra
-docker compose up -d            # Postgres 16 en localhost:5433
-
-# 2) Ejecutar API (aplica migraciones al iniciar)
-cd ../backend
-dotnet run --project quickgo.API    # http://localhost:5010
+```powershell
+docker compose -f infra/docker-compose.yml up -d --build --wait
+docker compose -f infra/docker-compose.yml ps
+Invoke-RestMethod http://localhost:5010/health
 ```
 
-### Opcion con .env (cuando quieras sobreescribir valores)
+Compose conecta la API al servicio `quickgo-postgres:5432` por la red interna y publica la API en `127.0.0.1:5010` y PostgreSQL en `127.0.0.1:5433`. El contenedor de PostgreSQL es reemplazable; el volumen conserva los datos.
 
-```bash
-# 1) PostgreSQL
-cd infra
-cp .env.example .env            # Windows: copy .env.example .env
-docker compose up -d
+Verificado con Docker Desktop 4.49.0 y Compose 2.40.3: API en Alpine 3.24.4 con ASP.NET Core 10.0.15 y usuario sin privilegios, PostgreSQL 16.16, tres migraciones aplicadas y `GET /health` con respuesta `200`. Se comprobó el login con JWE y que los endpoints devuelven `401` sin sesión, `403` sin permisos y `400 application/problem+json` ante datos inválidos.
 
-# 2) Variables de la API
-cd ../backend/quickgo.API
-cp .env.example .env            # Windows: copy .env.example .env
+La batería integral `backend/probar-todo.ps1` obtuvo **211 comprobaciones exitosas y 0 fallos** contra ambos contenedores. Cada ejecución conserva sus datos de prueba en la base local.
 
-# 3) Ejecutar
-cd ..
-dotnet run --project quickgo.API
-```
+No necesitas `.env` para la demo. Si cambias credenciales, usa `infra/.env` (ignorado por Git) o variables de entorno. Las variables opcionales `Jwt__Key` y `Jwt__EncryptionKey` permiten sustituir la configuración de desarrollo. No uses los valores demo en producción.
 
-Las migraciones estan en `quickgo.Infrastructure/Data/Migrations` y se aplican al iniciar cuando `MigrarAlIniciar=true`.
+Las migraciones están en `quickgo.Infrastructure/Data/Migrations`. El arranque en Docker las aplica y crea las cuentas demo por defecto. Para desactivar ambos pasos, establece `QUICKGO_MIGRAR_AL_INICIAR=false`.
 
 ## Datos iniciales (seed)
 

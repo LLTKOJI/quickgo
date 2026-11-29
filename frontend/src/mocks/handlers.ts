@@ -1,0 +1,510 @@
+import { ApiError } from '@/lib/http'
+import type { Envio } from '@/features/envios/types'
+import type { ActualizarConductorRequest, Conductor, CrearConductorRequest } from '@/features/conductores/api/conductores.api'
+import type { PujaDetalle, Subasta, SubastaAbierta } from '@/features/subastas/types'
+import type { Asignacion, DocumentoVehiculo, Vehiculo } from '@/features/vehiculos/types'
+import {
+  conductores,
+  DEMO_PASSWORD,
+  demoUsers,
+  direcciones,
+  documentosVehiculo,
+  asignaciones,
+  envios,
+  MI_EMPRESA,
+  monedas,
+  pujas,
+  subastas,
+  tiposVehiculo,
+  vehiculos,
+} from './data'
+
+interface MockOptions {
+  method: string
+  body?: unknown
+  token?: string
+}
+
+const delay = (ms: number) => new Promise((resolve) => setTimeout(resolve, ms))
+
+function rolFromToken(token: string | undefined): string {
+  if (!token?.startsWith('mock.')) throw new ApiError(401, 'No autenticado', 'Tu sesión expiró.')
+  return token.split('.')[1]
+}
+
+function requireRole(token: string | undefined, roles: string[]) {
+  if (!roles.includes(rolFromToken(token))) {
+    throw new ApiError(403, 'Prohibido', 'Tu rol no tiene permiso para esta acción.')
+  }
+}
+
+function puedeVerEnvio(token: string | undefined, envio: Envio) {
+  if (rolFromToken(token) !== 'Conductor') return true
+  const conductorId = token?.split('.')[3]
+  return Boolean(conductorId && envio.conductorId === conductorId)
+}
+
+/** Simula la API de QuickGo con las mismas reglas de roles del backend. */
+export async function mockRequest<T>(path: string, { method, body, token }: MockOptions): Promise<T> {
+  await delay(250 + Math.random() * 350)
+  const url = new URL(path, 'http://mock')
+  const params = url.searchParams
+  const route = `${method} ${url.pathname}`
+
+  if (route === 'POST /auth/login') {
+    const { email, password } = body as { email: string; password: string }
+    const user = demoUsers[email.toLowerCase()]
+    if (!user || password !== DEMO_PASSWORD) {
+      throw new ApiError(401, 'No autenticado', 'Credenciales inválidas.')
+    }
+    const conductorId = user.rol === 'Conductor' ? conductores.find((c) => c.nombreCompleto === user.nombreCompleto)?.id : undefined
+    return {
+      ...user,
+      token: `mock.${user.rol}.${user.tipoEmpresa}${conductorId ? `.${conductorId}` : ''}`,
+      expiraEn: new Date(Date.now() + 8 * 3_600_000).toISOString(),
+    } as T
+  }
+
+  if (route === 'POST /empresas/registro') {
+    const request = body as { email: string; nombreComercial: string; tipo: 'Transportista' | 'Contratante' }
+    demoUsers[request.email.toLowerCase()] = {
+      nombreCompleto: request.nombreComercial,
+      rol: 'Admin',
+      tipoEmpresa: request.tipo,
+    }
+    return { id: crypto.randomUUID(), ...request, slug: request.nombreComercial.toLowerCase(), activa: true } as T
+  }
+
+  if (route === 'GET /envios') {
+    requireRole(token, ['Admin', 'Despachador', 'Conductor'])
+    const estado = params.get('estado')
+    return envios
+      .filter((item) => puedeVerEnvio(token, item) && (!estado || item.estado === estado))
+      .map(({ origen, destino, ...envio }) => ({
+        ...envio,
+        origenTexto: origen.texto,
+        destinoTexto: destino.texto,
+      })) as T
+  }
+
+  const envioMatch = url.pathname.match(/^\/envios\/([^/]+)$/)
+  if (method === 'GET' && envioMatch) {
+    requireRole(token, ['Admin', 'Despachador', 'Conductor'])
+    const found = envios.find((item) => item.id === envioMatch[1] && puedeVerEnvio(token, item))
+    if (!found) throw new ApiError(404, 'No encontrado', 'El envío no existe.')
+    return found as T
+  }
+
+  const estadoEnvioMatch = url.pathname.match(/^\/envios\/([^/]+)\/estado$/)
+  if (method === 'PATCH' && estadoEnvioMatch) {
+    requireRole(token, ['Conductor'])
+    const envio = envios.find((item) => item.id === estadoEnvioMatch[1] && puedeVerEnvio(token, item))
+    if (!envio) throw new ApiError(404, 'No encontrado', 'El envío no existe.')
+    const estado = (body as { estado?: unknown } | undefined)?.estado
+    if (estado !== 'EnCurso' && estado !== 'Completado') {
+      throw new ApiError(403, 'Prohibido', 'El conductor solo puede iniciar o completar el viaje.')
+    }
+    if (!((envio.estado === 'Asignado' && estado === 'EnCurso') ||
+          (envio.estado === 'EnCurso' && estado === 'Completado'))) {
+      throw new ApiError(409, 'Transición inválida', `No se puede pasar de ${envio.estado} a ${estado}.`)
+    }
+    envio.estado = estado
+    return envio as T
+  }
+
+  // ---------- Subastas (mismas reglas que SubastasController / SubastaPujaService) ----------
+
+  if (route === 'GET /subastas/abiertas') {
+    requireRole(token, ['Admin', 'Despachador'])
+    const tipo = params.get('tipoVehiculoId')
+    return subastas
+      .filter((item) => abierta(item) && (!tipo || item.tipoVehiculoId === tipo))
+      .map(toAbierta) as T
+  }
+
+  if (route === 'GET /subastas/mias') {
+    requireRole(token, ['Contratante'])
+    const estado = params.get('estado')
+    return subastas.map(conConteo).filter((item) => !estado || item.estado === estado) as T
+  }
+
+  if (route === 'POST /subastas') {
+    requireRole(token, ['Contratante'])
+    const request = body as Omit<Subasta, 'id' | 'estado' | 'totalPujas' | 'envioId' | 'tipoVehiculo'>
+    if (new Date(request.fechaCierre).getTime() <= Date.now()) {
+      throw validacion('FechaCierre', 'La fecha de cierre debe estar en el futuro.')
+    }
+    const nueva: Subasta = {
+      ...request,
+      id: crypto.randomUUID(),
+      tipoVehiculo: tiposVehiculo.find((t) => t.id === request.tipoVehiculoId)?.nombre ?? '',
+      estado: 'Abierta',
+      totalPujas: 0,
+      envioId: null,
+    }
+    subastas.unshift(nueva)
+    return nueva as T
+  }
+
+  const subastaMatch = url.pathname.match(/^\/subastas\/([^/]+)(?:\/(.+))?$/)
+  if (subastaMatch) {
+    const [, id, accion = ''] = subastaMatch
+    const subasta = subastas.find((item) => item.id === id)
+    if (!subasta) throw new ApiError(404, 'No encontrada', 'La subasta no existe.')
+    vencerSiCorresponde(subasta)
+    const key = `${method} ${accion}`
+
+    if (key === 'GET ') {
+      requireRole(token, ['Contratante'])
+      return conConteo(subasta) as T
+    }
+    if (key === 'GET pujas') {
+      requireRole(token, ['Contratante'])
+      return pujas.filter((p) => p.subastaId === id).sort((a, b) => a.monto - b.monto) as T
+    }
+    if (key === 'GET mejor-oferta') {
+      requireRole(token, ['Admin', 'Despachador', 'Contratante'])
+      const mejor = mejorOferta(id)
+      const mia = pujas.find((p) => p.subastaId === id && p.empresaId === MI_EMPRESA.id && p.estado === 'Activa')
+      return { subastaId: id, monto: mejor, monedaCodigo: subasta.monedaCodigo, esMia: mia != null && mia.monto === mejor } as T
+    }
+    if (key === 'POST pujas') {
+      requireRole(token, ['Admin', 'Despachador'])
+      if (!abierta(subasta)) throw new ApiError(409, 'Transición inválida', 'La subasta no está abierta.')
+      const request = body as { conductorId: string; monto: number; mensaje: string | null }
+      if (request.monto > subasta.precioMaximo) throw validacion('Monto', 'El monto no puede ser mayor al precio máximo.')
+      if (pujas.some((p) => p.subastaId === id && p.empresaId === MI_EMPRESA.id)) {
+        throw new ApiError(409, 'Puja duplicada', 'Tu empresa ya tiene una puja en esta subasta.')
+      }
+      const conductor = conductores.find((c) => c.id === request.conductorId)
+      if (!conductor) throw validacion('ConductorId', 'El conductor no es de tu empresa o no está activo.')
+      const puja: PujaDetalle = {
+        id: crypto.randomUUID(),
+        subastaId: id,
+        empresaId: MI_EMPRESA.id,
+        empresaNombre: MI_EMPRESA.nombre,
+        conductorId: conductor.id,
+        conductorNombre: conductor.nombreCompleto,
+        monto: request.monto,
+        mensaje: request.mensaje,
+        estado: 'Activa',
+      }
+      pujas.push(puja)
+      return { id: puja.id, subastaId: id, conductorId: puja.conductorId, monto: puja.monto, mensaje: puja.mensaje, estado: 'Activa' } as T
+    }
+    if (key === 'DELETE pujas/mia') {
+      requireRole(token, ['Admin', 'Despachador'])
+      const mia = pujas.find((p) => p.subastaId === id && p.empresaId === MI_EMPRESA.id && p.estado === 'Activa')
+      if (!mia) throw new ApiError(404, 'No encontrada', 'No tienes una puja activa en esta subasta.')
+      mia.estado = 'Retirada'
+      return null as T
+    }
+    if (key === 'PATCH cancelar') {
+      requireRole(token, ['Contratante'])
+      if (subasta.estado !== 'Abierta') throw new ApiError(409, 'Transición inválida', 'Solo se puede cancelar una subasta Abierta.')
+      subasta.estado = 'Cancelada'
+      return conConteo(subasta) as T
+    }
+    if (key === 'PATCH adjudicar') {
+      requireRole(token, ['Contratante'])
+      if (subasta.estado !== 'Abierta') throw new ApiError(409, 'Transición inválida', 'Solo se puede adjudicar una subasta Abierta.')
+      const { pujaId } = body as { pujaId: string }
+      const delaSubasta = pujas.filter((p) => p.subastaId === id)
+      const ganadora = delaSubasta.find((p) => p.id === pujaId)
+      if (!ganadora) throw new ApiError(404, 'No encontrada', 'La puja no existe en esta subasta.')
+      if (ganadora.estado !== 'Activa') throw new ApiError(409, 'Transición inválida', 'La puja seleccionada no está activa.')
+      for (const p of delaSubasta) if (p.estado === 'Activa') p.estado = p.id === pujaId ? 'Ganadora' : 'Perdedora'
+      subasta.estado = 'Adjudicada'
+      subasta.envioId = crypto.randomUUID()
+      return conConteo(subasta) as T
+    }
+  }
+
+  if (route === 'GET /catalogos/tipos-vehiculo') return tiposVehiculo as T
+  if (route === 'GET /catalogos/monedas') return monedas as T
+
+  if (route === 'GET /direcciones') {
+    requireRole(token, ['Admin', 'Despachador', 'Contratante'])
+    return direcciones as T
+  }
+
+  if (route === 'GET /conductores/licencias-por-vencer') {
+    requireRole(token, ['Admin', 'Despachador'])
+    const dias = Number(params.get('dias') ?? 30)
+    return conductores.map((c) => {
+      const restantes = diasRestantes(c.venceLicencia)
+      return {
+        conductorId: c.id, nombreCompleto: c.nombreCompleto, licencia: c.licencia,
+        venceLicencia: c.venceLicencia, diasRestantes: restantes, vencida: restantes < 0,
+      }
+    }).filter((c) => c.diasRestantes <= dias).sort((a, b) => a.diasRestantes - b.diasRestantes) as T
+  }
+  if (route === 'GET /conductores') {
+    requireRole(token, ['Admin', 'Despachador', 'Conductor'])
+    const estado = params.get('estado')
+    const tipo = params.get('tipoConductor')
+    return conductores.filter((c) => puedeVerConductorMock(token, c.id) &&
+      (!estado || c.estado === estado) && (!tipo || c.tipoConductor === tipo)) as T
+  }
+  if (route === 'POST /conductores') {
+    requireRole(token, ['Admin', 'Despachador'])
+    const request = body as CrearConductorRequest
+    verificarLicenciaMock(request.licencia)
+    const { primerNombre, segundoNombre, primerApellido, segundoApellido, telefono, licencia, venceLicencia, tipoConductor } = request
+    const nuevo: Conductor = {
+      primerNombre, segundoNombre, primerApellido, segundoApellido, telefono, licencia, venceLicencia, tipoConductor,
+      id: crypto.randomUUID(), nombreCompleto: nombreConductor(request), estado: 'Activo',
+      email: tipoConductor === 'Interno' ? request.email : null, tieneAcceso: tipoConductor === 'Interno',
+    }
+    conductores.push(nuevo)
+    return nuevo as T
+  }
+  const conductorMatch = url.pathname.match(/^\/conductores\/([^/]+)(\/asignaciones)?$/)
+  if (conductorMatch && (method === 'GET' || method === 'PUT')) {
+    requireRole(token, method === 'PUT' ? ['Admin', 'Despachador'] : ['Admin', 'Despachador', 'Conductor'])
+    const [, id, historial] = conductorMatch
+    const conductor = conductores.find((item) => item.id === id)
+    if (!conductor || !puedeVerConductorMock(token, id)) {
+      throw new ApiError(404, 'No encontrado', 'El conductor no existe.')
+    }
+    if (method === 'GET') {
+      return (historial
+        ? asignaciones.filter((a) => a.conductorId === id).sort((a, b) => b.fechaInicio.localeCompare(a.fechaInicio))
+        : conductor) as T
+    }
+    if (!historial) {
+      const request = body as ActualizarConductorRequest
+      verificarLicenciaMock(request.licencia, id)
+      Object.assign(conductor, request, { nombreCompleto: nombreConductor(request) })
+      return conductor as T
+    }
+  }
+
+  // ---------- Vehículos (mismas reglas que VehiculoController / AsignacionesController) ----------
+
+  if (route === 'GET /vehiculos') {
+    requireRole(token, ['Admin', 'Despachador', 'Conductor'])
+    const estado = params.get('estado')
+    const tipo = params.get('tipoVehiculoId')
+    const incluirBaja = params.get('incluirBaja') === 'true'
+    return vehiculos
+      .filter((v) => (!estado || v.estado === estado) && (!tipo || v.tipoVehiculoId === tipo))
+      .filter((v) => incluirBaja || estado === 'Baja' || v.estado !== 'Baja')
+      .map(conSeguro) as T
+  }
+
+  if (route === 'POST /vehiculos') {
+    requireRole(token, ['Admin', 'Despachador'])
+    const request = body as { tipoVehiculoId: string; placa: string; vin: string | null; propiedad: Vehiculo['propiedad'] }
+    const tipo = tiposVehiculo.find((t) => t.id === request.tipoVehiculoId)
+    if (!tipo) throw new ApiError(400, 'Error', 'El tipo de vehículo no existe.')
+    const placa = request.placa.trim().toUpperCase()
+    if (vehiculos.some((v) => v.placa === placa)) {
+      throw new ApiError(409, 'Error', 'La placa ya está registrada para esta empresa.')
+    }
+    const nuevo: Vehiculo = {
+      id: crypto.randomUUID(),
+      tipoVehiculoId: tipo.id,
+      tipoVehiculo: tipo.nombre,
+      placa,
+      vin: request.vin,
+      propiedad: request.propiedad,
+      estado: 'Disponible',
+      seguroVigente: false,
+    }
+    vehiculos.push(nuevo)
+    return conSeguro(nuevo) as T
+  }
+
+  const vehiculoMatch = url.pathname.match(/^\/vehiculos\/([^/]+)(?:\/(.+))?$/)
+  if (vehiculoMatch) {
+    const [, id, accion = ''] = vehiculoMatch
+    const vehiculo = vehiculos.find((v) => v.id === id)
+    if (!vehiculo) throw new ApiError(404, 'Not Found', 'Not Found')
+    const key = `${method} ${accion}`
+
+    if (key === 'GET ') {
+      requireRole(token, ['Admin', 'Despachador', 'Conductor'])
+      return conSeguro(vehiculo) as T
+    }
+    if (key === 'PUT ') {
+      requireRole(token, ['Admin', 'Despachador'])
+      const request = body as { estado: Vehiculo['estado']; vin: string | null; placa: string | null }
+      if (request.estado === 'Baja') {
+        throw new ApiError(400, 'Error', 'El estado no es válido. Use la operación de baja para retirar un vehículo.')
+      }
+      const placa = request.placa?.trim().toUpperCase()
+      if (placa && vehiculos.some((v) => v.id !== id && v.placa === placa)) {
+        throw new ApiError(409, 'Error', 'La placa ya está registrada para esta empresa.')
+      }
+      vehiculo.estado = request.estado
+      if (request.vin !== null) vehiculo.vin = request.vin
+      if (placa) vehiculo.placa = placa
+      return conSeguro(vehiculo) as T
+    }
+    if (key === 'PATCH baja') {
+      requireRole(token, ['Admin'])
+      // En la demo, "En servicio" representa tener envíos asignados o en curso.
+      if (vehiculo.estado === 'EnServicio') {
+        throw new ApiError(409, 'Error', 'No se puede dar de baja un vehículo con envíos asignados o en curso.')
+      }
+      vehiculo.estado = 'Baja'
+      for (const a of asignaciones) if (a.vehiculoId === id && !a.fechaFin) cerrar(a)
+      return null as T
+    }
+    if (key === 'GET documentos') {
+      requireRole(token, ['Admin', 'Despachador'])
+      return documentosVehiculo.filter((d) => d.vehiculoId === id).map(conVencido) as T
+    }
+    if (key === 'POST documentos') {
+      requireRole(token, ['Admin'])
+      const request = body as { tipo: DocumentoVehiculo['tipo']; numero: string; fechaVencimiento: string }
+      const nuevo: DocumentoVehiculo = { id: crypto.randomUUID(), vehiculoId: id, ...request, vencido: false }
+      documentosVehiculo.push(nuevo)
+      return conVencido(nuevo) as T
+    }
+    if (key === 'GET asignaciones') {
+      requireRole(token, ['Admin', 'Despachador', 'Conductor'])
+      return asignaciones.filter((a) => a.vehiculoId === id) as T
+    }
+  }
+
+  if (route === 'POST /asignaciones') {
+    requireRole(token, ['Admin', 'Despachador'])
+    const { vehiculoId, conductorId } = body as { vehiculoId: string; conductorId: string }
+    const vehiculo = vehiculos.find((v) => v.id === vehiculoId)
+    if (!vehiculo) throw new ApiError(404, 'Error', 'El vehículo no pertenece a esta empresa.')
+    if (vehiculo.estado === 'Baja') throw new ApiError(409, 'Error', 'No se puede asignar un vehículo dado de baja.')
+    const conductor = conductores.find((c) => c.id === conductorId)
+    if (!conductor) throw new ApiError(404, 'Error', 'El conductor no pertenece a esta empresa.')
+    for (const a of asignaciones) if (a.vehiculoId === vehiculoId && !a.fechaFin) cerrar(a)
+    const nueva: Asignacion = {
+      id: crypto.randomUUID(),
+      vehiculoId,
+      placa: vehiculo.placa,
+      conductorId,
+      nombreConductor: conductor.nombreCompleto,
+      fechaInicio: new Date().toISOString(),
+      fechaFin: null,
+      vigente: true,
+    }
+    asignaciones.push(nueva)
+    return nueva as T
+  }
+
+  const finalizarMatch = url.pathname.match(/^\/asignaciones\/([^/]+)\/finalizar$/)
+  if (method === 'PATCH' && finalizarMatch) {
+    requireRole(token, ['Admin', 'Despachador', 'Conductor'])
+    const asignacion = asignaciones.find((a) => a.id === finalizarMatch[1])
+    if (!asignacion) throw new ApiError(404, 'Not Found', 'Not Found')
+    if (asignacion.fechaFin) throw new ApiError(409, 'Error', 'La asignación ya está finalizada.')
+    cerrar(asignacion)
+    return null as T
+  }
+
+  if (route === 'GET /documentos/por-vencer') {
+    requireRole(token, ['Admin', 'Despachador'])
+    const dias = Number(params.get('dias') ?? 30)
+    return documentosVehiculo
+      .map((d) => ({ d, restantes: diasRestantes(d.fechaVencimiento) }))
+      .filter(({ d, restantes }) => restantes <= dias && vehiculos.find((v) => v.id === d.vehiculoId)?.estado !== 'Baja')
+      .sort((a, b) => a.restantes - b.restantes)
+      .map(({ d, restantes }) => ({
+        documentoId: d.id,
+        vehiculoId: d.vehiculoId,
+        placa: vehiculos.find((v) => v.id === d.vehiculoId)?.placa ?? '',
+        tipo: d.tipo,
+        numero: d.numero,
+        fechaVencimiento: d.fechaVencimiento,
+        diasRestantes: restantes,
+        vencido: restantes < 0,
+      })) as T
+  }
+
+  throw new ApiError(404, 'No encontrado', `El modo demostración no implementa ${route}.`)
+}
+
+// ---------- Ayudas de subastas ----------
+
+function validacion(campo: string, mensaje: string): ApiError {
+  const key = campo[0].toLowerCase() + campo.slice(1)
+  return new ApiError(400, 'Datos inválidos', mensaje, { [key]: [mensaje] })
+}
+
+function abierta(subasta: Subasta): boolean {
+  return subasta.estado === 'Abierta' && new Date(subasta.fechaCierre).getTime() > Date.now()
+}
+
+/** Igual que SubastaCierreService: una abierta con fecha pasada pasa a Vencida. */
+function vencerSiCorresponde(subasta: Subasta) {
+  if (subasta.estado === 'Abierta' && new Date(subasta.fechaCierre).getTime() <= Date.now()) subasta.estado = 'Vencida'
+}
+
+function mejorOferta(subastaId: string): number | null {
+  const activas = pujas.filter((p) => p.subastaId === subastaId && p.estado === 'Activa').map((p) => p.monto)
+  return activas.length ? Math.min(...activas) : null
+}
+
+function conConteo(subasta: Subasta): Subasta {
+  vencerSiCorresponde(subasta)
+  return { ...subasta, totalPujas: pujas.filter((p) => p.subastaId === subasta.id).length }
+}
+
+function toAbierta(subasta: Subasta): SubastaAbierta {
+  const ciudad = (id: string) => direcciones.find((d) => d.id === id)?.ciudadNombre ?? ''
+  return {
+    id: subasta.id,
+    tipoVehiculoId: subasta.tipoVehiculoId,
+    tipoVehiculo: subasta.tipoVehiculo,
+    origenCiudad: ciudad(subasta.origenDireccionId),
+    destinoCiudad: ciudad(subasta.destinoDireccionId),
+    descripcion: subasta.descripcion,
+    pesoKg: subasta.pesoKg,
+    volumenM3: subasta.volumenM3,
+    precioMaximo: subasta.precioMaximo,
+    monedaCodigo: subasta.monedaCodigo,
+    fechaCierre: subasta.fechaCierre,
+    mejorOferta: mejorOferta(subasta.id),
+    yaPuje: pujas.some((p) => p.subastaId === subasta.id && p.empresaId === MI_EMPRESA.id && p.estado !== 'Retirada'),
+  }
+}
+
+// ---------- Ayudas de vehículos ----------
+
+function puedeVerConductorMock(token: string | undefined, id: string) {
+  return rolFromToken(token) !== 'Conductor' || token?.split('.')[3] === id
+}
+
+function verificarLicenciaMock(licencia: string, exceptId?: string) {
+  if (conductores.some((c) => c.id !== exceptId && c.licencia.toLowerCase() === licencia.trim().toLowerCase())) {
+    throw new ApiError(409, 'Registro duplicado', 'La licencia ya está registrada para esta empresa.')
+  }
+}
+
+function nombreConductor(datos: ActualizarConductorRequest | CrearConductorRequest) {
+  return [datos.primerNombre, datos.segundoNombre, datos.primerApellido, datos.segundoApellido].filter(Boolean).join(' ')
+}
+
+function diasRestantes(fecha: string): number {
+  const [y, m, d] = fecha.split('-').map(Number)
+  const hoy = new Date()
+  const inicio = new Date(hoy.getFullYear(), hoy.getMonth(), hoy.getDate()).getTime()
+  return Math.round((new Date(y, m - 1, d).getTime() - inicio) / 86_400_000)
+}
+
+function conVencido(documento: DocumentoVehiculo): DocumentoVehiculo {
+  return { ...documento, vencido: diasRestantes(documento.fechaVencimiento) < 0 }
+}
+
+/** Igual que VehiculoController.ToResponse: seguro vigente = algún Seguro con vencimiento ≥ hoy. */
+function conSeguro(vehiculo: Vehiculo): Vehiculo {
+  const seguroVigente = documentosVehiculo.some(
+    (d) => d.vehiculoId === vehiculo.id && d.tipo === 'Seguro' && diasRestantes(d.fechaVencimiento) >= 0,
+  )
+  return { ...vehiculo, seguroVigente }
+}
+
+function cerrar(asignacion: Asignacion) {
+  asignacion.fechaFin = new Date().toISOString()
+  asignacion.vigente = false
+}

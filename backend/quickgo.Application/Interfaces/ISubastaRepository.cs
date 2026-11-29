@@ -20,7 +20,7 @@ public interface ISubastaRepository {
 
     Task<List<Subasta>> ListarAbiertasParaEmpresaAsync(Guid empresaId, Guid? tipoVehiculoId);
     Task<Dictionary<Guid, decimal>> ObtenerMejoresOfertasAsync(IEnumerable<Guid> subastaIds);
-    Task<HashSet<Guid>> ObtenerSubastasPujadasPorEmpresaAsync(Guid empresaId, IEnumerable<Guid> subastaIds);
+    Task<Dictionary<Guid, EstadoPuja>> ObtenerEstadosPujasPorEmpresaAsync(Guid empresaId, IEnumerable<Guid> subastaIds);
     Task<Subasta?> GetAbiertaByIdAsync(Guid id);
     Task<bool> EmpresaTieneVehiculoElegibleAsync(Guid empresaId, Guid tipoVehiculoId, DateOnly hoy);
     Task<Conductor?> GetConductorActivoDeEmpresaAsync(Guid empresaId, Guid conductorId);
