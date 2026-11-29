@@ -8,7 +8,7 @@ import type {
   Subasta,
   TipoVehiculoOpcion,
 } from '@/features/subastas/types'
-import type { DocumentoPorVencer, Vehiculo } from '@/features/vehiculos/types'
+import type { Asignacion, DocumentoVehiculo, TipoDocumento, Vehiculo } from '@/features/vehiculos/types'
 
 /** Datos de demostración. Las fechas son relativas al momento de carga. */
 const now = Date.now()
@@ -77,32 +77,80 @@ export const envios: EnvioDetalle[] = [
   envio('0379a4c7-0000-4000-8000-000000000007', 'EnCurso', CMY, CHO, hours(1), 'HND-3307', 'K. Rivera', 15200),
 ]
 
+// ---------- Vehículos ----------
+
+const TIPO_ID: Record<string, string> = {
+  'Camión de carga': 'tv-camion',
+  'Cabezal con furgón': 'tv-furgon',
+  'Plataforma abierta': 'tv-plataforma',
+}
+
 export const vehiculos: Vehiculo[] = [
-  ['HND-4821', 'Cabezal con furgón', 'EnServicio'],
-  ['HND-2290', 'Camión de carga', 'EnServicio'],
-  ['HND-1175', 'Plataforma abierta', 'EnServicio'],
-  ['HND-5512', 'Camión de carga', 'Disponible'],
-  ['HND-3307', 'Cabezal con furgón', 'EnServicio'],
-  ['HND-6640', 'Camión de carga', 'Disponible'],
-  ['HND-7012', 'Plataforma abierta', 'Disponible'],
-  ['HND-8123', 'Cabezal con furgón', 'Mantenimiento'],
-  ['HND-9034', 'Camión de carga', 'Disponible'],
-].map(([placa, tipoVehiculo, estado], index) => ({
+  ['HND-4821', 'Cabezal con furgón', 'EnServicio', '1FUJGLDR8CLBP8821'],
+  ['HND-2290', 'Camión de carga', 'EnServicio', null],
+  ['HND-1175', 'Plataforma abierta', 'EnServicio', '1M2AX13C7KM001175'],
+  ['HND-5512', 'Camión de carga', 'Disponible', null],
+  ['HND-3307', 'Cabezal con furgón', 'EnServicio', null],
+  ['HND-6640', 'Camión de carga', 'Disponible', null],
+  ['HND-7012', 'Plataforma abierta', 'Disponible', null],
+  ['HND-8123', 'Cabezal con furgón', 'Mantenimiento', null],
+  ['HND-9034', 'Camión de carga', 'Disponible', null],
+  ['HND-0458', 'Camión de carga', 'Baja', null],
+].map(([placa, tipoVehiculo, estado, vin], index) => ({
   id: `v-${placa}`,
-  tipoVehiculoId: `tv-${index % 3}`,
-  tipoVehiculo,
-  placa,
-  vin: null,
-  propiedad: 'Propio',
+  tipoVehiculoId: TIPO_ID[tipoVehiculo as string],
+  tipoVehiculo: tipoVehiculo as string,
+  placa: placa as string,
+  vin: vin as string | null,
+  propiedad: index === 2 ? 'Externo' : 'Propio',
   estado: estado as Vehiculo['estado'],
-  seguroVigente: true,
+  seguroVigente: true, // se recalcula con los documentos en handlers.ts
 }))
 
-export const documentosPorVencer: DocumentoPorVencer[] = [
-  { documentoId: 'doc-1', vehiculoId: 'v-HND-4821', placa: 'HND-4821', tipo: 'Revision', numero: 'RFM-004912', fechaVencimiento: days(6), diasRestantes: 6, vencido: false },
-  { documentoId: 'doc-2', vehiculoId: 'v-HND-8123', placa: 'HND-8123', tipo: 'Seguro', numero: 'SEG-2026-7710', fechaVencimiento: days(-2), diasRestantes: -2, vencido: true },
-  { documentoId: 'doc-3', vehiculoId: 'v-HND-1175', placa: 'HND-1175', tipo: 'Seguro', numero: 'SEG-2026-8841', fechaVencimiento: days(21), diasRestantes: 21, vencido: false },
-]
+const documento = (placa: string, tipo: TipoDocumento, numero: string, vence: number): DocumentoVehiculo => ({
+  id: `doc-${placa}-${tipo}`,
+  vehiculoId: `v-${placa}`,
+  tipo,
+  numero,
+  fechaVencimiento: days(vence),
+  vencido: vence < 0,
+})
+
+/** Un seguro y una revisión por unidad; algunos por vencer o vencidos para la demo. */
+export const documentosVehiculo: DocumentoVehiculo[] = vehiculos.flatMap((v, index) => [
+  documento(v.placa, 'Seguro', `SEG-2026-${7700 + index}`, v.placa === 'HND-8123' ? -2 : v.placa === 'HND-1175' ? 21 : 200 + index * 10),
+  documento(v.placa, 'Revision', `RT-2026-${1100 + index}`, v.placa === 'HND-4821' ? 6 : 120 + index * 5),
+])
+
+const CONDUCTOR_DE: Record<string, [string, string]> = {
+  'HND-4821': ['k-mc', 'Marco Antonio Castillo'],
+  'HND-2290': ['k-jm', 'José Mejía'],
+  'HND-3307': ['k-kr', 'Karla Rivera'],
+  'HND-1175': ['k-rd', 'Rubén Díaz'],
+}
+
+export const asignaciones: Asignacion[] = Object.entries(CONDUCTOR_DE).flatMap(([placa, [conductorId, nombre]], index) => [
+  {
+    id: `as-${placa}`,
+    vehiculoId: `v-${placa}`,
+    placa,
+    conductorId,
+    nombreConductor: nombre,
+    fechaInicio: hours(-24 * (60 + index * 15)),
+    fechaFin: null,
+    vigente: true,
+  },
+  {
+    id: `as-${placa}-prev`,
+    vehiculoId: `v-${placa}`,
+    placa,
+    conductorId: 'k-prev',
+    nombreConductor: 'Elvin Flores',
+    fechaInicio: hours(-24 * (200 + index * 10)),
+    fechaFin: hours(-24 * (61 + index * 15)),
+    vigente: false,
+  },
+])
 
 // ---------- Subastas ----------
 

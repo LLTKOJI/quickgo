@@ -1,11 +1,13 @@
 import { ApiError } from '@/lib/http'
 import type { PujaDetalle, Subasta, SubastaAbierta } from '@/features/subastas/types'
+import type { Asignacion, DocumentoVehiculo, Vehiculo } from '@/features/vehiculos/types'
 import {
   conductores,
   DEMO_PASSWORD,
   demoUsers,
   direcciones,
-  documentosPorVencer,
+  documentosVehiculo,
+  asignaciones,
   envios,
   MI_EMPRESA,
   monedas,
@@ -210,15 +212,145 @@ export async function mockRequest<T>(path: string, { method, body, token }: Mock
     return conductores.filter((c) => !estado || c.estado === estado) as T
   }
 
+  // ---------- Vehículos (mismas reglas que VehiculoController / AsignacionesController) ----------
+
   if (route === 'GET /vehiculos') {
     requireRole(token, ['Admin', 'Despachador', 'Conductor'])
     const estado = params.get('estado')
-    return vehiculos.filter((item) => !estado || item.estado === estado) as T
+    const tipo = params.get('tipoVehiculoId')
+    const incluirBaja = params.get('incluirBaja') === 'true'
+    return vehiculos
+      .filter((v) => (!estado || v.estado === estado) && (!tipo || v.tipoVehiculoId === tipo))
+      .filter((v) => incluirBaja || estado === 'Baja' || v.estado !== 'Baja')
+      .map(conSeguro) as T
+  }
+
+  if (route === 'POST /vehiculos') {
+    requireRole(token, ['Admin', 'Despachador'])
+    const request = body as { tipoVehiculoId: string; placa: string; vin: string | null; propiedad: Vehiculo['propiedad'] }
+    const tipo = tiposVehiculo.find((t) => t.id === request.tipoVehiculoId)
+    if (!tipo) throw new ApiError(400, 'Error', 'El tipo de vehículo no existe.')
+    const placa = request.placa.trim().toUpperCase()
+    if (vehiculos.some((v) => v.placa === placa)) {
+      throw new ApiError(409, 'Error', 'La placa ya está registrada para esta empresa.')
+    }
+    const nuevo: Vehiculo = {
+      id: crypto.randomUUID(),
+      tipoVehiculoId: tipo.id,
+      tipoVehiculo: tipo.nombre,
+      placa,
+      vin: request.vin,
+      propiedad: request.propiedad,
+      estado: 'Disponible',
+      seguroVigente: false,
+    }
+    vehiculos.push(nuevo)
+    return conSeguro(nuevo) as T
+  }
+
+  const vehiculoMatch = url.pathname.match(/^\/vehiculos\/([^/]+)(?:\/(.+))?$/)
+  if (vehiculoMatch) {
+    const [, id, accion = ''] = vehiculoMatch
+    const vehiculo = vehiculos.find((v) => v.id === id)
+    if (!vehiculo) throw new ApiError(404, 'Not Found', 'Not Found')
+    const key = `${method} ${accion}`
+
+    if (key === 'GET ') {
+      requireRole(token, ['Admin', 'Despachador', 'Conductor'])
+      return conSeguro(vehiculo) as T
+    }
+    if (key === 'PUT ') {
+      requireRole(token, ['Admin', 'Despachador'])
+      const request = body as { estado: Vehiculo['estado']; vin: string | null; placa: string | null }
+      if (request.estado === 'Baja') {
+        throw new ApiError(400, 'Error', 'El estado no es válido. Use la operación de baja para retirar un vehículo.')
+      }
+      const placa = request.placa?.trim().toUpperCase()
+      if (placa && vehiculos.some((v) => v.id !== id && v.placa === placa)) {
+        throw new ApiError(409, 'Error', 'La placa ya está registrada para esta empresa.')
+      }
+      vehiculo.estado = request.estado
+      if (request.vin !== null) vehiculo.vin = request.vin
+      if (placa) vehiculo.placa = placa
+      return conSeguro(vehiculo) as T
+    }
+    if (key === 'PATCH baja') {
+      requireRole(token, ['Admin'])
+      // En la demo, "En servicio" representa tener envíos asignados o en curso.
+      if (vehiculo.estado === 'EnServicio') {
+        throw new ApiError(409, 'Error', 'No se puede dar de baja un vehículo con envíos asignados o en curso.')
+      }
+      vehiculo.estado = 'Baja'
+      for (const a of asignaciones) if (a.vehiculoId === id && !a.fechaFin) cerrar(a)
+      return null as T
+    }
+    if (key === 'GET documentos') {
+      requireRole(token, ['Admin', 'Despachador'])
+      return documentosVehiculo.filter((d) => d.vehiculoId === id).map(conVencido) as T
+    }
+    if (key === 'POST documentos') {
+      requireRole(token, ['Admin'])
+      const request = body as { tipo: DocumentoVehiculo['tipo']; numero: string; fechaVencimiento: string }
+      const nuevo: DocumentoVehiculo = { id: crypto.randomUUID(), vehiculoId: id, ...request, vencido: false }
+      documentosVehiculo.push(nuevo)
+      return conVencido(nuevo) as T
+    }
+    if (key === 'GET asignaciones') {
+      requireRole(token, ['Admin', 'Despachador', 'Conductor'])
+      return asignaciones.filter((a) => a.vehiculoId === id) as T
+    }
+  }
+
+  if (route === 'POST /asignaciones') {
+    requireRole(token, ['Admin', 'Despachador'])
+    const { vehiculoId, conductorId } = body as { vehiculoId: string; conductorId: string }
+    const vehiculo = vehiculos.find((v) => v.id === vehiculoId)
+    if (!vehiculo) throw new ApiError(404, 'Error', 'El vehículo no pertenece a esta empresa.')
+    if (vehiculo.estado === 'Baja') throw new ApiError(409, 'Error', 'No se puede asignar un vehículo dado de baja.')
+    const conductor = conductores.find((c) => c.id === conductorId)
+    if (!conductor) throw new ApiError(404, 'Error', 'El conductor no pertenece a esta empresa.')
+    for (const a of asignaciones) if (a.vehiculoId === vehiculoId && !a.fechaFin) cerrar(a)
+    const nueva: Asignacion = {
+      id: crypto.randomUUID(),
+      vehiculoId,
+      placa: vehiculo.placa,
+      conductorId,
+      nombreConductor: conductor.nombreCompleto,
+      fechaInicio: new Date().toISOString(),
+      fechaFin: null,
+      vigente: true,
+    }
+    asignaciones.push(nueva)
+    return nueva as T
+  }
+
+  const finalizarMatch = url.pathname.match(/^\/asignaciones\/([^/]+)\/finalizar$/)
+  if (method === 'PATCH' && finalizarMatch) {
+    requireRole(token, ['Admin', 'Despachador', 'Conductor'])
+    const asignacion = asignaciones.find((a) => a.id === finalizarMatch[1])
+    if (!asignacion) throw new ApiError(404, 'Not Found', 'Not Found')
+    if (asignacion.fechaFin) throw new ApiError(409, 'Error', 'La asignación ya está finalizada.')
+    cerrar(asignacion)
+    return null as T
   }
 
   if (route === 'GET /documentos/por-vencer') {
     requireRole(token, ['Admin', 'Despachador'])
-    return documentosPorVencer as T
+    const dias = Number(params.get('dias') ?? 30)
+    return documentosVehiculo
+      .map((d) => ({ d, restantes: diasRestantes(d.fechaVencimiento) }))
+      .filter(({ d, restantes }) => restantes <= dias && vehiculos.find((v) => v.id === d.vehiculoId)?.estado !== 'Baja')
+      .sort((a, b) => a.restantes - b.restantes)
+      .map(({ d, restantes }) => ({
+        documentoId: d.id,
+        vehiculoId: d.vehiculoId,
+        placa: vehiculos.find((v) => v.id === d.vehiculoId)?.placa ?? '',
+        tipo: d.tipo,
+        numero: d.numero,
+        fechaVencimiento: d.fechaVencimiento,
+        diasRestantes: restantes,
+        vencido: restantes < 0,
+      })) as T
   }
 
   throw new ApiError(404, 'No encontrado', `El modo demostración no implementa ${route}.`)
@@ -267,4 +399,30 @@ function toAbierta(subasta: Subasta): SubastaAbierta {
     mejorOferta: mejorOferta(subasta.id),
     yaPuje: pujas.some((p) => p.subastaId === subasta.id && p.empresaId === MI_EMPRESA.id && p.estado !== 'Retirada'),
   }
+}
+
+// ---------- Ayudas de vehículos ----------
+
+function diasRestantes(fecha: string): number {
+  const [y, m, d] = fecha.split('-').map(Number)
+  const hoy = new Date()
+  const inicio = new Date(hoy.getFullYear(), hoy.getMonth(), hoy.getDate()).getTime()
+  return Math.round((new Date(y, m - 1, d).getTime() - inicio) / 86_400_000)
+}
+
+function conVencido(documento: DocumentoVehiculo): DocumentoVehiculo {
+  return { ...documento, vencido: diasRestantes(documento.fechaVencimiento) < 0 }
+}
+
+/** Igual que VehiculoController.ToResponse: seguro vigente = algún Seguro con vencimiento ≥ hoy. */
+function conSeguro(vehiculo: Vehiculo): Vehiculo {
+  const seguroVigente = documentosVehiculo.some(
+    (d) => d.vehiculoId === vehiculo.id && d.tipo === 'Seguro' && diasRestantes(d.fechaVencimiento) >= 0,
+  )
+  return { ...vehiculo, seguroVigente }
+}
+
+function cerrar(asignacion: Asignacion) {
+  asignacion.fechaFin = new Date().toISOString()
+  asignacion.vigente = false
 }
