@@ -1,6 +1,8 @@
 import { createBrowserRouter, Navigate } from 'react-router'
 import { DashboardPage } from '@/features/dashboard'
 import { CatalogosPage } from '@/features/catalogos/components/CatalogosPage'
+import { ConductorDetallePage, ConductorNuevoPage, ConductoresPage } from '@/features/conductores'
+import { UsuariosPage } from '@/features/usuarios'
 import { LoginPage } from '@/features/login'
 import { RegistroPage } from '@/features/registro'
 import { PublicarSubastaPage, PujarPage, SubastaDetallePage, SubastasPage } from '@/features/subastas'
@@ -11,8 +13,14 @@ import { NAV_ITEMS } from '@/layouts/navigation'
 import { PlaceholderPage } from '@/layouts/PlaceholderPage'
 import { GuestOnly, RequireRole, RequireSession } from './guards'
 
+// --- NUESTROS IMPORTS DE ENVIOS ---
+import EnviosLista from '@/features/envios/components/EnviosLista' // Ajustado a la ruta con @
+import EnvioDetalle from '@/features/envios/components/EnvioDetalle'
+import EnvioNuevo from '@/features/envios/components/EnvioNuevo'
+
 // Módulos con pantalla propia; el resto del menú usa PlaceholderPage hasta construirse.
 const CONSTRUIDOS = new Set(['/panel', '/subastas', '/vehiculos', '/catalogos'])
+const CONSTRUIDOS = new Set(['/panel', '/subastas', '/vehiculos', '/envios', '/conductores', '/usuarios'])
 
 const moduleRoutes = NAV_ITEMS.filter((item) => !CONSTRUIDOS.has(item.path)).map((item) => ({
   path: item.path,
@@ -87,6 +95,62 @@ const vehiculosRoutes = [
   },
 ]
 
+// Mismos roles que el endpoint GET de EnviosController.
+const enviosRoutes = [
+  {
+    path: '/envios',
+    element: (
+      <RequireRole roles={['Admin', 'Despachador', 'Conductor']}>
+        <EnviosLista />
+      </RequireRole>
+    ),
+  },
+  // --- NUEVAS RUTAS DE ENVIOS ---
+  {
+    path: '/envios/nuevo',
+    element: (
+      <RequireRole roles={['Admin', 'Despachador']}> {/* Solo Admin y Despachador pueden crear */}
+        <EnvioNuevo />
+      </RequireRole>
+    ),
+  },
+  {
+    path: '/envios/:id',
+    element: (
+      <RequireRole roles={['Admin', 'Despachador', 'Conductor']}>
+        <EnvioDetalle />
+      </RequireRole>
+    ),
+  },
+]
+
+const conductoresRoutes = [
+  {
+    path: '/conductores',
+    element: (
+      <RequireRole roles={['Admin', 'Despachador']} tipoEmpresa="Transportista">
+        <ConductoresPage />
+      </RequireRole>
+    ),
+  },
+  {
+    path: '/conductores/nuevo',
+    element: (
+      <RequireRole roles={['Admin', 'Despachador']} tipoEmpresa="Transportista">
+        <ConductorNuevoPage />
+      </RequireRole>
+    ),
+  },
+  {
+    path: '/conductores/:id',
+    element: (
+      <RequireRole roles={['Admin', 'Despachador']} tipoEmpresa="Transportista">
+        <ConductorDetallePage />
+      </RequireRole>
+    ),
+  },
+]
+
 export const router = createBrowserRouter([
   { path: '/', element: <Navigate to="/panel" replace /> },
   {
@@ -118,6 +182,18 @@ export const router = createBrowserRouter([
       },
       ...subastasRoutes,
       ...vehiculosRoutes,
+      ...subastasRoutes,
+      ...vehiculosRoutes,
+      ...conductoresRoutes,
+      ...enviosRoutes, // <-- Aquí se cargan tus 3 rutas de envíos
+      {
+        path: '/usuarios',
+        element: (
+          <RequireRole roles={['Admin']}>
+            <UsuariosPage />
+          </RequireRole>
+        ),
+      },
       ...moduleRoutes,
     ],
   },
