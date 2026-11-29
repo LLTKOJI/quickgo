@@ -206,10 +206,88 @@ export async function mockRequest<T>(path: string, { method, body, token }: Mock
     return direcciones as T
   }
 
+  if (route === 'GET /conductores/licencias-por-vencer') {
+    requireRole(token, ['Admin', 'Despachador'])
+    const dias = Number(params.get('dias') ?? 30)
+    return conductores
+      .map((conductor) => ({ conductor, diasRestantes: diasRestantes(conductor.venceLicencia) }))
+      .filter(({ diasRestantes: restantes }) => restantes <= dias)
+      .sort((a, b) => a.diasRestantes - b.diasRestantes)
+      .map(({ conductor, diasRestantes: restantes }) => ({
+        conductorId: conductor.id,
+        nombreCompleto: conductor.nombreCompleto,
+        licencia: conductor.licencia,
+        venceLicencia: conductor.venceLicencia,
+        diasRestantes: restantes,
+        vencida: restantes < 0,
+      })) as T
+  }
+
   if (route === 'GET /conductores') {
     requireRole(token, ['Admin', 'Despachador', 'Conductor'])
     const estado = params.get('estado')
-    return conductores.filter((c) => !estado || c.estado === estado) as T
+    const tipo = params.get('tipoConductor')
+    return conductores.filter((c) => (!estado || c.estado === estado) && (!tipo || c.tipoConductor === tipo)) as T
+  }
+
+  if (route === 'POST /conductores') {
+    requireRole(token, ['Admin', 'Despachador'])
+    const request = body as {
+      primerNombre: string
+      segundoNombre: string | null
+      primerApellido: string
+      segundoApellido: string | null
+      telefono: string | null
+      email: string | null
+      tipoConductor: 'Interno' | 'Externo'
+      licencia: string
+      venceLicencia: string
+    }
+    if (conductores.some((c) => c.licencia.toLocaleLowerCase() === request.licencia.trim().toLocaleLowerCase())) {
+      throw new ApiError(409, 'Registro duplicado', 'La licencia ya está registrada para esta empresa.')
+    }
+    const nombreCompleto = [
+      request.primerNombre,
+      request.segundoNombre,
+      request.primerApellido,
+      request.segundoApellido,
+    ]
+      .filter(Boolean)
+      .join(' ')
+    const nuevo = {
+      id: crypto.randomUUID(),
+      nombreCompleto,
+      telefono: request.telefono,
+      email: request.tipoConductor === 'Interno' ? request.email : null,
+      tipoConductor: request.tipoConductor,
+      licencia: request.licencia.trim(),
+      venceLicencia: request.venceLicencia,
+      estado: 'Activo' as const,
+      tieneAcceso: request.tipoConductor === 'Interno',
+    }
+    conductores.push(nuevo)
+    if (nuevo.email) {
+      demoUsers[nuevo.email.toLowerCase()] = {
+        nombreCompleto,
+        rol: 'Conductor',
+        tipoEmpresa: 'Transportista',
+      }
+    }
+    return nuevo as T
+  }
+
+  const conductorMatch = url.pathname.match(/^\/conductores\/([^/]+)(?:\/(.+))?$/)
+  if (conductorMatch) {
+    requireRole(token, ['Admin', 'Despachador', 'Conductor'])
+    const [, id, accion = ''] = conductorMatch
+    const conductor = conductores.find((item) => item.id === id)
+    if (!conductor) throw new ApiError(404, 'Not Found', 'Not Found')
+    if (accion === 'asignaciones' && method === 'GET') {
+      return asignaciones
+        .filter((item) => item.conductorId === id)
+        .sort((a, b) => b.fechaInicio.localeCompare(a.fechaInicio)) as T
+    }
+    if (!accion && method === 'GET') return conductor as T
   }
 
   // ---------- Vehículos (mismas reglas que VehiculoController / AsignacionesController) ----------

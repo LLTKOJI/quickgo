@@ -1,5 +1,6 @@
 import { createBrowserRouter, Navigate } from 'react-router'
 import { DashboardPage } from '@/features/dashboard'
+import { ConductorDetallePage, ConductorNuevoPage, ConductoresPage } from '@/features/conductores'
 import { LoginPage } from '@/features/login'
 import { RegistroPage } from '@/features/registro'
 import EnviosLista from '@/features/envios/components/EnviosLista'
@@ -12,7 +13,7 @@ import { PlaceholderPage } from '@/layouts/PlaceholderPage'
 import { GuestOnly, RequireRole, RequireSession } from './guards'
 
 // Módulos con pantalla propia; el resto del menú usa PlaceholderPage hasta construirse.
-const CONSTRUIDOS = new Set(['/panel', '/subastas', '/vehiculos', '/envios'])
+const CONSTRUIDOS = new Set(['/panel', '/subastas', '/vehiculos', '/envios', '/conductores'])
 
 const moduleRoutes = NAV_ITEMS.filter((item) => !CONSTRUIDOS.has(item.path)).map((item) => ({
   path: item.path,
@@ -99,6 +100,33 @@ const enviosRoutes = [
   },
 ]
 
+const conductoresRoutes = [
+  {
+    path: '/conductores',
+    element: (
+      <RequireRole roles={['Admin', 'Despachador']} tipoEmpresa="Transportista">
+        <ConductoresPage />
+      </RequireRole>
+    ),
+  },
+  {
+    path: '/conductores/nuevo',
+    element: (
+      <RequireRole roles={['Admin', 'Despachador']} tipoEmpresa="Transportista">
+        <ConductorNuevoPage />
+      </RequireRole>
+    ),
+  },
+  {
+    path: '/conductores/:id',
+    element: (
+      <RequireRole roles={['Admin', 'Despachador']} tipoEmpresa="Transportista">
+        <ConductorDetallePage />
+      </RequireRole>
+    ),
+  },
+]
+
 export const router = createBrowserRouter([
   { path: '/', element: <Navigate to="/panel" replace /> },
   {
@@ -122,6 +150,7 @@ export const router = createBrowserRouter([
       { path: '/panel', element: <DashboardPage /> },
       ...subastasRoutes,
       ...vehiculosRoutes,
+      ...conductoresRoutes,
       ...enviosRoutes,
       ...moduleRoutes,
     ],
