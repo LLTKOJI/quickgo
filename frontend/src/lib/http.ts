@@ -77,8 +77,13 @@ export async function http<T>(path: string, { method = 'GET', body, token, signa
     const problem = (payload ?? {}) as ProblemDetails
     const fieldErrors = normalizeFieldErrors(problem.errors)
     const firstFieldError = Object.values(fieldErrors)[0]?.[0]
+    // Algunos controllers responden Conflict("texto") / BadRequest("texto"): llega como text/plain.
+    const texto = isJson ? '' : (await response.text().catch(() => '')).trim()
     const message =
-      problem.detail ?? firstFieldError ?? problem.title ?? 'Ocurrió un error inesperado. Inténtalo de nuevo.'
+      problem.detail ??
+      firstFieldError ??
+      (texto || problem.title) ??
+      'Ocurrió un error inesperado. Inténtalo de nuevo.'
     throw new ApiError(response.status, problem.title ?? 'Error', message, fieldErrors)
   }
 

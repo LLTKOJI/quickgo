@@ -3,6 +3,7 @@ import { DashboardPage } from '@/features/dashboard'
 import { LoginPage } from '@/features/login'
 import { RegistroPage } from '@/features/registro'
 import { PublicarSubastaPage, PujarPage, SubastaDetallePage, SubastasPage } from '@/features/subastas'
+import { VehiculoDetallePage, VehiculoNuevoPage, VehiculosPage } from '@/features/vehiculos'
 import { AppLayout } from '@/layouts/AppLayout'
 import { AuthLayout } from '@/layouts/AuthLayout'
 import { NAV_ITEMS } from '@/layouts/navigation'
@@ -10,7 +11,7 @@ import { PlaceholderPage } from '@/layouts/PlaceholderPage'
 import { GuestOnly, RequireRole, RequireSession } from './guards'
 
 // Módulos con pantalla propia; el resto del menú usa PlaceholderPage hasta construirse.
-const CONSTRUIDOS = new Set(['/panel', '/subastas'])
+const CONSTRUIDOS = new Set(['/panel', '/subastas', '/vehiculos'])
 
 const moduleRoutes = NAV_ITEMS.filter((item) => !CONSTRUIDOS.has(item.path)).map((item) => ({
   path: item.path,
@@ -57,6 +58,34 @@ const subastasRoutes = [
   },
 ]
 
+// Mismos roles que los HasAnyRole de VehiculoController (solo empresas transportistas tienen flota).
+const vehiculosRoutes = [
+  {
+    path: '/vehiculos',
+    element: (
+      <RequireRole roles={['Admin', 'Despachador', 'Conductor']} tipoEmpresa="Transportista">
+        <VehiculosPage />
+      </RequireRole>
+    ),
+  },
+  {
+    path: '/vehiculos/nuevo',
+    element: (
+      <RequireRole roles={['Admin', 'Despachador']} tipoEmpresa="Transportista">
+        <VehiculoNuevoPage />
+      </RequireRole>
+    ),
+  },
+  {
+    path: '/vehiculos/:id',
+    element: (
+      <RequireRole roles={['Admin', 'Despachador', 'Conductor']} tipoEmpresa="Transportista">
+        <VehiculoDetallePage />
+      </RequireRole>
+    ),
+  },
+]
+
 export const router = createBrowserRouter([
   { path: '/', element: <Navigate to="/panel" replace /> },
   {
@@ -76,7 +105,7 @@ export const router = createBrowserRouter([
         <AppLayout />
       </RequireSession>
     ),
-    children: [{ path: '/panel', element: <DashboardPage /> }, ...subastasRoutes, ...moduleRoutes],
+    children: [{ path: '/panel', element: <DashboardPage /> }, ...subastasRoutes, ...vehiculosRoutes, ...moduleRoutes],
   },
   { path: '*', element: <Navigate to="/panel" replace /> },
 ])

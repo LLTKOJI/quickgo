@@ -15,6 +15,8 @@ interface ConfirmarDialogProps {
   onCancel: () => void
 }
 
+
+
 /** Confirmación modal con <dialog> nativo: atrapa el foco y se cierra con Esc. */
 export function ConfirmarDialog({
   open,
