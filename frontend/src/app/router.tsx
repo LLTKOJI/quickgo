@@ -1,5 +1,6 @@
 import { createBrowserRouter, Navigate } from 'react-router'
 import { DashboardPage } from '@/features/dashboard'
+import { CatalogosPage } from '@/features/catalogos/components/CatalogosPage'
 import { ConductorDetallePage, ConductorNuevoPage, ConductoresPage } from '@/features/conductores'
 import { UsuariosPage } from '@/features/usuarios'
 import { LoginPage } from '@/features/login'
@@ -18,6 +19,7 @@ import EnvioDetalle from '@/features/envios/components/EnvioDetalle'
 import EnvioNuevo from '@/features/envios/components/EnvioNuevo'
 
 // Módulos con pantalla propia; el resto del menú usa PlaceholderPage hasta construirse.
+const CONSTRUIDOS = new Set(['/panel', '/subastas', '/vehiculos', '/catalogos'])
 const CONSTRUIDOS = new Set(['/panel', '/subastas', '/vehiculos', '/envios', '/conductores', '/usuarios'])
 
 const moduleRoutes = NAV_ITEMS.filter((item) => !CONSTRUIDOS.has(item.path)).map((item) => ({
@@ -170,6 +172,16 @@ export const router = createBrowserRouter([
     ),
     children: [
       { path: '/panel', element: <DashboardPage /> },
+      {
+        path: '/catalogos',
+        element: (
+          <RequireRole roles={['Admin']}>
+            <CatalogosPage />
+          </RequireRole>
+        ),
+      },
+      ...subastasRoutes,
+      ...vehiculosRoutes,
       ...subastasRoutes,
       ...vehiculosRoutes,
       ...conductoresRoutes,
