@@ -8,6 +8,13 @@ export interface EnvioListado {
   estado: EstadoEnvio;
   fechaLlegadaEstimada: string; 
 }
+export interface SeguimientoItem {
+  id: string;
+  estado: string;
+  descripcion: string;
+  fecha: string;
+  ubicacion?: string;
+}
 export type EstadoEnvio = 'Pendiente' | 'Asignado' | 'EnCurso' | 'Completado' | 'Cancelado'
 export type TipoServicio = 'Carga' | 'Grua' | 'Maquinaria'
 

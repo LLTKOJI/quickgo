@@ -1,132 +1,162 @@
-import { useMemo, useState } from 'react'
-import { Search } from 'lucide-react'
-import { Alert } from '@/components/ui/Alert'
-import { Button } from '@/components/ui/Button'
-import { PageHeader } from '@/components/ui/PageHeader'
-import { Skeleton } from '@/components/ui/Skeleton'
-import { StatusChip } from '@/components/ui/StatusChip'
-import { Table, TableBody, TableCell, TableHead, TableHeaderCell, TableRow } from '@/components/ui/Table'
-import { useEnvios, useEnviosDetalle } from '@/features/envios/api/envios.queries'
-import { estadoVisualEnvio } from '@/features/envios/estado'
-import { shortCode, formatRelativeDateTime } from '@/lib/format'
+import { useState, useEffect } from 'react';
+import { Search, Plus } from 'lucide-react';
+import { enviosApi } from '../api/enviosApi';
+import { EnvioListado } from '../types';
+import { Link } from 'react-router-dom';
 
 export default function EnviosLista() {
-  const [busqueda, setBusqueda] = useState('')
-  const envios = useEnvios()
-  const lista = envios.data ?? []
-  const detalles = useEnviosDetalle(lista.map((envio) => envio.id))
-  const filtro = busqueda.trim().toLocaleLowerCase()
-  const enviosFiltrados = useMemo(
-    () =>
-      lista.filter((envio) =>
-        [envio.id, envio.clienteNombre, envio.estado].some((valor) => valor.toLocaleLowerCase().includes(filtro)),
-      ),
-    [filtro, lista],
-  )
+  const [busqueda, setBusqueda] = useState('');
+  const [envios, setEnvios] = useState<EnvioListado[]>([]);
+  const [cargando, setCargando] = useState(true);
+  const [error, setError] = useState('');
+
+  useEffect(() => {
+    const cargarEnvios = async () => {
+      try {
+        setCargando(true);
+        const data = await enviosApi.getEnvios();
+        setEnvios(data);
+      } catch (err: any) {
+        console.error("Error al cargar envíos:", err);
+        if (err.response?.status === 401) {
+          setError('No autorizado. Inicia sesión de nuevo.');
+        } else {
+          setError('No se pudieron cargar los envíos. ¿El backend está corriendo?');
+        }
+      } finally {
+        setCargando(false);
+      }
+    };
+    cargarEnvios();
+  }, []);
+
+  const enviosFiltrados = envios.filter(e => 
+    e.codigo.toLowerCase().includes(busqueda.toLowerCase()) || 
+    (e.conductor && e.conductor.toLowerCase().includes(busqueda.toLowerCase()))
+  );
+
+  const getEstadoStyles = (estado: string) => {
+    switch (estado) {
+      case 'EnCurso': 
+      case 'En ruta': return 'bg-blue-100 text-blue-700 dark:bg-blue-900/30 dark:text-blue-400';
+      case 'Retrasado': return 'bg-red-100 text-red-700 dark:bg-red-900/30 dark:text-red-400';
+      case 'Pendiente': return 'bg-gray-100 text-gray-700 dark:bg-gray-800 dark:text-gray-400';
+      case 'Asignado': return 'bg-yellow-100 text-yellow-700 dark:bg-yellow-900/30 dark:text-yellow-400';
+      default: return 'bg-gray-100 text-gray-700';
+    }
+  };
+
+  if (cargando) return <div className="p-8 text-center">Cargando envíos...</div>;
+  if (error) return <div className="p-8 text-center text-red-500">{error}</div>;
 
   return (
-    <div className="flex flex-col gap-6">
-      <PageHeader title="Envíos" description="Consulta los envíos y su estado actual." />
+    <div className="max-w-6xl mx-auto">
+      {/* Encabezado */}
+      <div className="flex flex-col md:flex-row justify-between items-start md:items-center mb-6 gap-4">
+        <div>
+          <h1 className="text-3xl font-display font-bold">Envíos</h1>
+          <p className="text-gray-500 dark:text-gray-400">Gestiona los envíos activos de tu flota</p>
+        </div>
+        
+        <Link to="/envios/nuevo" className="flex items-center gap-2 bg-ambar hover:bg-ambar-hover text-asfalto px-4 py-2 rounded-lg font-medium transition-colors">
+          <Plus size={20} />
+          Nuevo envío
+        </Link>
+      </div>
 
-      <div className="relative">
-        <Search aria-hidden className="absolute left-3 top-1/2 size-5 -translate-y-1/2 text-asfalto-3" />
+      {/* --- TARJETAS DE RESUMEN (PASO 2) --- */}
+      <div className="grid grid-cols-1 md:grid-cols-3 gap-4 mb-6">
+        <div className="bg-white dark:bg-asfalto-2 p-5 rounded-xl border border-gray-200 dark:border-gray-800 shadow-sm">
+          <p className="text-xs font-semibold text-gray-500 dark:text-gray-400 uppercase tracking-wider mb-1">Envíos en Ruta</p>
+          <div className="flex items-end justify-between">
+            <p className="text-3xl font-display font-bold">
+              {envios.filter(e => e.estado === 'EnCurso' || e.estado === 'En ruta').length}
+            </p>
+            <span className="text-xs text-blue-600 bg-blue-50 dark:bg-blue-900/30 px-2 py-1 rounded-md mb-1">Activos</span>
+          </div>
+        </div>
+        
+        <div className="bg-white dark:bg-asfalto-2 p-5 rounded-xl border border-gray-200 dark:border-gray-800 shadow-sm">
+          <p className="text-xs font-semibold text-gray-500 dark:text-gray-400 uppercase tracking-wider mb-1">Pendientes / Asignados</p>
+          <div className="flex items-end justify-between">
+            <p className="text-3xl font-display font-bold">
+              {envios.filter(e => e.estado === 'Pendiente' || e.estado === 'Asignado').length}
+            </p>
+            <span className="text-xs text-amber-600 bg-amber-50 dark:bg-amber-900/30 px-2 py-1 rounded-md mb-1">Por salir</span>
+          </div>
+        </div>
+
+        <div className="bg-white dark:bg-asfalto-2 p-5 rounded-xl border border-gray-200 dark:border-gray-800 shadow-sm">
+          <p className="text-xs font-semibold text-gray-500 dark:text-gray-400 uppercase tracking-wider mb-1">Completados</p>
+          <div className="flex items-end justify-between">
+            <p className="text-3xl font-display font-bold">
+              {envios.filter(e => e.estado === 'Completado').length}
+            </p>
+            <span className="text-xs text-green-600 bg-green-50 dark:bg-green-900/30 px-2 py-1 rounded-md mb-1">Histórico</span>
+          </div>
+        </div>
+      </div>
+      {/* ----------------------------------- */}
+
+      {/* Buscador */}
+      <div className="mb-6 relative">
+        <Search className="absolute left-3 top-1/2 -translate-y-1/2 text-gray-400" size={20} />
         <input
-          aria-label="Buscar envíos"
-          type="search"
-          placeholder="Buscar por código, cliente o estado..."
-          className="h-12 w-full rounded-control border border-linea bg-white pl-10 pr-4 text-body outline-none focus:ring-2 focus:ring-ambar"
+          type="text"
+          placeholder="Buscar envío por código o conductor..."
+          className="w-full pl-10 pr-4 py-3 bg-white dark:bg-asfalto-2 border border-gray-200 dark:border-gray-700 rounded-lg focus:ring-2 focus:ring-ambar outline-none"
           value={busqueda}
-          onChange={(event) => setBusqueda(event.target.value)}
+          onChange={(e) => setBusqueda(e.target.value)}
         />
       </div>
 
-      {envios.isError ? (
-        <div className="flex flex-col items-start gap-4">
-          <Alert tone="error">No pudimos cargar los envíos. Verifica tu acceso e inténtalo de nuevo.</Alert>
-          <Button variant="secondary" onClick={() => void envios.refetch()}>
-            Reintentar
-          </Button>
-        </div>
-      ) : (
-        <div className="overflow-x-auto rounded-card border border-linea bg-white">
-          <Table>
-            <TableHead>
-              <TableHeaderCell>Código</TableHeaderCell>
-              <TableHeaderCell>Ruta</TableHeaderCell>
-              <TableHeaderCell>Unidad / conductor</TableHeaderCell>
-              <TableHeaderCell>Estado</TableHeaderCell>
-              <TableHeaderCell className="text-right">Programado</TableHeaderCell>
-            </TableHead>
-            <TableBody>
-              {envios.isPending ? (
-                Array.from({ length: 4 }, (_, index) => (
-                  <TableRow key={index}>
-                    {Array.from({ length: 5 }, (__, cell) => (
-                      <TableCell key={cell}>
-                        <Skeleton className="h-4 w-full max-w-32" />
-                      </TableCell>
-                    ))}
-                  </TableRow>
-                ))
-              ) : enviosFiltrados.length === 0 ? (
-                <TableRow>
-                  <TableCell colSpan={5} className="py-12 text-center text-asfalto-3">
-                    {lista.length === 0 ? 'No hay envíos registrados.' : 'No hay envíos que coincidan con la búsqueda.'}
-                  </TableCell>
-                </TableRow>
+      {/* Tabla */}
+      <div className="bg-white dark:bg-asfalto-2 rounded-xl shadow-sm border border-gray-200 dark:border-gray-800 overflow-hidden">
+        <div className="overflow-x-auto">
+          <table className="w-full text-left border-collapse min-w-[600px]"> 
+            <thead>
+              <tr className="border-b border-gray-200 dark:border-gray-800 text-xs uppercase tracking-wider text-gray-500 dark:text-gray-400">
+                <th className="p-4 font-medium">Código</th>
+                <th className="p-4 font-medium">Origen → Destino</th>
+                <th className="p-4 font-medium">Unidad / Conductor</th>
+                <th className="p-4 font-medium">Estado</th>
+                <th className="p-4 font-medium">Llegada Est.</th>
+              </tr>
+            </thead>
+            <tbody className="divide-y divide-gray-200 dark:divide-gray-800">
+              {enviosFiltrados.length === 0 ? (
+                <tr>
+                  <td colSpan={5} className="p-8 text-center text-gray-500">No hay envíos registrados.</td>
+                </tr>
               ) : (
-                enviosFiltrados.map((envio) => {
-                  const index = lista.findIndex((item) => item.id === envio.id)
-                  const detalle = detalles[index]?.data
-                  const detalleCargando = detalles[index]?.isPending
-                  const estado = estadoVisualEnvio(envio)
-                  return (
-                    <TableRow key={envio.id}>
-                      <TableCell className="whitespace-nowrap font-mono font-medium">{shortCode(envio.id)}</TableCell>
-                      <TableCell className="min-w-56">
-                        {detalle ? (
-                          <div className="flex flex-col">
-                            <span className="font-medium">
-                              {detalle.origen.texto} <span className="text-asfalto-3">→</span> {detalle.destino.texto}
-                            </span>
-                            <span className="text-asfalto-3">{envio.clienteNombre}</span>
-                          </div>
-                        ) : detalleCargando ? (
-                          <Skeleton className="h-4 w-48" />
-                        ) : (
-                          <span className="text-asfalto-3">{envio.clienteNombre}</span>
-                        )}
-                      </TableCell>
-                      <TableCell className="whitespace-nowrap">
-                        {detalle ? (
-                          detalle.vehiculoPlaca ? (
-                            <span>
-                              <span className="font-mono font-medium">{detalle.vehiculoPlaca}</span>
-                              <span className="text-asfalto-3"> · {detalle.conductorNombre ?? 'Sin conductor'}</span>
-                            </span>
-                          ) : (
-                            <span className="text-asfalto-3">Sin asignar</span>
-                          )
-                        ) : detalleCargando ? (
-                          <Skeleton className="h-4 w-32" />
-                        ) : (
-                          <span className="text-asfalto-3">Sin detalle</span>
-                        )}
-                      </TableCell>
-                      <TableCell>
-                        <StatusChip tone={estado.tone} label={estado.label} />
-                      </TableCell>
-                      <TableCell className="whitespace-nowrap text-right font-mono font-medium">
-                        {formatRelativeDateTime(envio.fechaProgramada)}
-                      </TableCell>
-                    </TableRow>
-                  )
-                })
+                enviosFiltrados.map((envio) => (
+                  <tr key={envio.id} className="hover:bg-gray-50 dark:hover:bg-asfalto/50 transition-colors cursor-pointer">
+                    <td className="p-4 font-mono font-medium text-sm">
+                      <Link to={`/envios/${envio.id}`} className="hover:text-ambar block w-full">
+                        {envio.codigo}
+                      </Link>
+                    </td>
+                    <td className="p-4 text-sm">{envio.origen} → {envio.destino}</td>
+                    <td className="p-4 text-sm">
+                      <div className="font-mono">{envio.unidad || 'Sin asignar'}</div>
+                      <div className="text-gray-500 text-xs">{envio.conductor || 'Sin asignar'}</div>
+                    </td>
+                    <td className="p-4">
+                      <span className={`inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-xs font-medium ${getEstadoStyles(envio.estado)}`}>
+                        <span className="w-1.5 h-1.5 rounded-full bg-current"></span>
+                        {envio.estado}
+                      </span>
+                    </td>
+                    <td className="p-4 text-sm whitespace-nowrap">
+                      {envio.fechaLlegadaEstimada ? new Date(envio.fechaLlegadaEstimada).toLocaleString() : 'N/A'}
+                    </td>
+                  </tr>
+                ))
               )}
-            </TableBody>
-          </Table>
+            </tbody>
+          </table>
         </div>
-      )}
+      </div>
     </div>
-  )
+  );
 }

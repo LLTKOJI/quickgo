@@ -4,7 +4,6 @@ import { ConductorDetallePage, ConductorNuevoPage, ConductoresPage } from '@/fea
 import { UsuariosPage } from '@/features/usuarios'
 import { LoginPage } from '@/features/login'
 import { RegistroPage } from '@/features/registro'
-import EnviosLista from '@/features/envios/components/EnviosLista'
 import { PublicarSubastaPage, PujarPage, SubastaDetallePage, SubastasPage } from '@/features/subastas'
 import { VehiculoDetallePage, VehiculoNuevoPage, VehiculosPage } from '@/features/vehiculos'
 import { AppLayout } from '@/layouts/AppLayout'
@@ -12,6 +11,11 @@ import { AuthLayout } from '@/layouts/AuthLayout'
 import { NAV_ITEMS } from '@/layouts/navigation'
 import { PlaceholderPage } from '@/layouts/PlaceholderPage'
 import { GuestOnly, RequireRole, RequireSession } from './guards'
+
+// --- NUESTROS IMPORTS DE ENVIOS ---
+import EnviosLista from '@/features/envios/components/EnviosLista' // Ajustado a la ruta con @
+import EnvioDetalle from '@/features/envios/components/EnvioDetalle'
+import EnvioNuevo from '@/features/envios/components/EnvioNuevo'
 
 // Módulos con pantalla propia; el resto del menú usa PlaceholderPage hasta construirse.
 const CONSTRUIDOS = new Set(['/panel', '/subastas', '/vehiculos', '/envios', '/conductores', '/usuarios'])
@@ -99,6 +103,23 @@ const enviosRoutes = [
       </RequireRole>
     ),
   },
+  // --- NUEVAS RUTAS DE ENVIOS ---
+  {
+    path: '/envios/nuevo',
+    element: (
+      <RequireRole roles={['Admin', 'Despachador']}> {/* Solo Admin y Despachador pueden crear */}
+        <EnvioNuevo />
+      </RequireRole>
+    ),
+  },
+  {
+    path: '/envios/:id',
+    element: (
+      <RequireRole roles={['Admin', 'Despachador', 'Conductor']}>
+        <EnvioDetalle />
+      </RequireRole>
+    ),
+  },
 ]
 
 const conductoresRoutes = [
@@ -152,7 +173,7 @@ export const router = createBrowserRouter([
       ...subastasRoutes,
       ...vehiculosRoutes,
       ...conductoresRoutes,
-      ...enviosRoutes,
+      ...enviosRoutes, // <-- Aquí se cargan tus 3 rutas de envíos
       {
         path: '/usuarios',
         element: (
