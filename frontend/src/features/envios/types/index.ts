@@ -8,3 +8,10 @@ export interface EnvioListado {
   estado: 'Pendiente' | 'Asignado' | 'EnCurso' | 'Completado' | 'Cancelado';
   fechaLlegadaEstimada: string; 
 }
+export interface SeguimientoItem {
+  id: string;
+  estado: string;
+  descripcion: string;
+  fecha: string;
+  ubicacion?: string;
+}

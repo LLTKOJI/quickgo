@@ -1,7 +1,7 @@
 import { BrowserRouter, Routes, Route, Navigate } from 'react-router-dom';
 import MainLayout from './shared/components/MainLayout';
 import EnviosLista from './features/envios/components/EnviosLista';
-// import EnvioDetalle from './features/envios/components/EnvioDetalle'; // Lo crearemos luego
+import EnvioDetalle from './features/envios/components/EnvioDetalle';
 
 function App() {
   return (
@@ -13,7 +13,7 @@ function App() {
         {/* Rutas con Layout (Sidebar) */}
         <Route element={<MainLayout />}>
           <Route path="/envios" element={<EnviosLista />} />
-          {/* <Route path="/envios/:id" element={<EnvioDetalle />} /> */}
+          <Route path="/envios/:id" element={<EnvioDetalle />} />
         </Route>
       </Routes>
     </BrowserRouter>
