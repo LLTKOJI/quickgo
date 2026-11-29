@@ -1,5 +1,6 @@
 import { createBrowserRouter, Navigate } from 'react-router'
 import { DashboardPage } from '@/features/dashboard'
+import { CatalogosPage } from '@/features/catalogos/components/CatalogosPage'
 import { LoginPage } from '@/features/login'
 import { RegistroPage } from '@/features/registro'
 import { PublicarSubastaPage, PujarPage, SubastaDetallePage, SubastasPage } from '@/features/subastas'
@@ -11,7 +12,7 @@ import { PlaceholderPage } from '@/layouts/PlaceholderPage'
 import { GuestOnly, RequireRole, RequireSession } from './guards'
 
 // Módulos con pantalla propia; el resto del menú usa PlaceholderPage hasta construirse.
-const CONSTRUIDOS = new Set(['/panel', '/subastas', '/vehiculos'])
+const CONSTRUIDOS = new Set(['/panel', '/subastas', '/vehiculos', '/catalogos'])
 
 const moduleRoutes = NAV_ITEMS.filter((item) => !CONSTRUIDOS.has(item.path)).map((item) => ({
   path: item.path,
@@ -105,7 +106,20 @@ export const router = createBrowserRouter([
         <AppLayout />
       </RequireSession>
     ),
-    children: [{ path: '/panel', element: <DashboardPage /> }, ...subastasRoutes, ...vehiculosRoutes, ...moduleRoutes],
+    children: [
+      { path: '/panel', element: <DashboardPage /> },
+      {
+        path: '/catalogos',
+        element: (
+          <RequireRole roles={['Admin']}>
+            <CatalogosPage />
+          </RequireRole>
+        ),
+      },
+      ...subastasRoutes,
+      ...vehiculosRoutes,
+      ...moduleRoutes,
+    ],
   },
   { path: '*', element: <Navigate to="/panel" replace /> },
 ])

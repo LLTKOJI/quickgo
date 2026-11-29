@@ -1,7 +1,7 @@
 import { useState, useEffect } from 'react';
 import { Search, Plus } from 'lucide-react';
 import { enviosApi } from '../api/enviosApi';
-import { EnvioListado } from '../types';
+import type { EnvioListado } from '../types';
 
 export default function EnviosLista() {
   const [busqueda, setBusqueda] = useState('');
