@@ -14,10 +14,9 @@ public class SubastaPujaService
     private readonly ISubastaRepository _repo;
     private readonly SubastaCierreService _cierre;
     private readonly ITenantContext _tenant;
-    private readonly IConductorRepository _conductores;
 
-    public SubastaPujaService(ISubastaRepository repo, SubastaCierreService cierre, ITenantContext tenant, IConductorRepository conductores)
-    { _repo = repo; _cierre = cierre; _tenant = tenant; _conductores = conductores; }
+    public SubastaPujaService(ISubastaRepository repo, SubastaCierreService cierre, ITenantContext tenant)
+    { _repo = repo; _cierre = cierre; _tenant = tenant; }
 
     private bool TryEmpresa(out Guid empresaId) { empresaId = _tenant.EmpresaId ?? Guid.Empty; return _tenant.EmpresaId.HasValue; }
 
@@ -93,14 +92,7 @@ public class SubastaPujaService
         var subasta = await _repo.GetByIdConDetalleAsync(empresaId, subastaId);
         if (subasta is null) return Resultado<List<PujaDetalleResponse>>.NoEncontrado("No encontrada", "La subasta no existe.");
         await _cierre.AplicarAsync(subasta);
-        var pujas = await _repo.ListarPujasSubastaAsync(subastaId);
-        var resp = new List<PujaDetalleResponse>();
-        foreach (var p in pujas)
-        {
-            var conductor = await _conductores.GetByIdAsync(p.ConductorId);
-            resp.Add(new PujaDetalleResponse { Id = p.Id, SubastaId = p.SubastaId, EmpresaId = p.EmpresaId, EmpresaNombre = p.Empresa?.NombreComercial ?? "", ConductorId = p.ConductorId, ConductorNombre = conductor?.Usuario?.NombreCompleto ?? "", Monto = p.Monto, Mensaje = p.Mensaje, Estado = p.Estado });
-        }
-        return Resultado<List<PujaDetalleResponse>>.Ok(resp);
+        return Resultado<List<PujaDetalleResponse>>.Ok(await _repo.ListarDetallesPujasAsync(empresaId, subastaId));
     }
 
     public async Task<Resultado<SubastaResponseDto>> AdjudicarAsync(Guid subastaId, AdjudicarRequest r, CancellationToken ct)

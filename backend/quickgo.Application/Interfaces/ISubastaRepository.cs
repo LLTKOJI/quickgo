@@ -1,5 +1,6 @@
 using quickgo.Domain.entities;
 using quickgo.Domain.enums;
+using quickgo.Application.Features.Subastas.DTOs;
 
 namespace quickgo.Application.Interfaces;
 
@@ -28,6 +29,7 @@ public interface ISubastaRepository {
     Task<Puja> AddPujaAsync(Puja puja);
     Task<Puja?> GetPujaByIdAsync(Guid pujaId);
     Task<List<Puja>> ListarPujasSubastaAsync(Guid subastaId);
+    Task<List<PujaDetalleResponse>> ListarDetallesPujasAsync(Guid empresaPropietariaId, Guid subastaId);
     Task SaveChangesAsync();
     Task<Subasta?> GetByIdConDetalleAsync(Guid empresaId, Guid id);
     Task<Empresa?> GetEmpresaAsync(Guid empresaId);

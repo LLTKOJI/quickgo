@@ -21,13 +21,18 @@ catch (FileNotFoundException)
 
 var builder = WebApplication.CreateBuilder(args);
 
-var connectionString = builder.Configuration.GetConnectionString("PostgresConnection")
-                       ?? Environment.GetEnvironmentVariable("ConnectionStrings__PostgresConnection")
-                       ?? (builder.Environment.IsDevelopment()
-                           ? "Host=localhost;Port=5433;Database=quickgo;Username=quickgo;Password=quickgo_dev"
-                           : null)
-                       ?? throw new InvalidOperationException(
-                           "Falta la cadena de conexion. Define ConnectionStrings__PostgresConnection o ConnectionStrings:PostgresConnection.");
+if (builder.Environment.IsDevelopment())
+{
+    builder.Configuration.AddJsonFile("appsettings.Development.local.json", optional: true)
+        .AddEnvironmentVariables()
+        .AddCommandLine(args);
+}
+
+var connectionString = builder.Configuration.GetConnectionString("PostgresConnection");
+if (string.IsNullOrWhiteSpace(connectionString))
+{
+    throw new InvalidOperationException("Falta la cadena de conexion. Define ConnectionStrings__PostgresConnection o ConnectionStrings:PostgresConnection.");
+}
 
 
 
@@ -124,4 +129,3 @@ app.UseAuthentication();
 app.UseAuthorization();
 app.MapControllers();
 app.Run();
-

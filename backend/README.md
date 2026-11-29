@@ -41,11 +41,28 @@ No necesitas `.env` para la demo. Si cambias credenciales, usa `infra/.env` (ign
 
 Las migraciones están en `quickgo.Infrastructure/Data/Migrations`. El arranque en Docker las aplica y crea las cuentas demo por defecto. Para desactivar ambos pasos, establece `QUICKGO_MIGRAR_AL_INICIAR=false`.
 
+El arranque de desarrollo también completa la ficha de `cond@quickgo.demo` si falta. Sin esa ficha, la cuenta puede iniciar sesión, pero no aparece al pujar ni al asignar envíos.
+
 ## Datos iniciales (seed)
 
 Las migraciones incluyen: los **4 roles**, el catalogo de **tipos de vehiculo**, **Honduras** (`HND`) y las monedas **HNL** y **USD**.
 
 **No** incluye departamentos ni ciudades. Para probar direcciones hay que insertarlos; el bloque SQL del paso 0 de `probar-todo.ps1` carga Francisco Morazan y Cortes, Tegucigalpa y San Pedro Sula.
+
+Para probar **Mi viaje** con PostgreSQL y el esquema ya creados, inicia la API local
+desde la raíz del repositorio en una sesión de PowerShell:
+
+```powershell
+$env:MigrarAlIniciar = 'false'
+$env:SembrarDemo = 'true'
+dotnet run --project backend/quickgo.API
+```
+
+En `Development`, el seed crea las cuentas demo y un envío para `cond@quickgo.demo`
+con la unidad `DEMO01`. No vuelve a crear el envío ni reinicia su estado. Fuera
+de `Development`, la opción se ignora. Para ejecutar la API local, configura
+`ConnectionStrings:PostgresConnection` y `Jwt:Key` en el archivo ignorado
+`quickgo.API/appsettings.Development.local.json` o mediante variables de entorno.
 
 ## Seguridad y multi-empresa
 
