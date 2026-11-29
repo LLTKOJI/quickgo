@@ -34,7 +34,6 @@ export interface CiudadCatalogo {
 }
 
 export interface ResumenGeografia {
-  paises: PaisCatalogo[]
   totalDepartamentos: number
   totalCiudades: number
 }

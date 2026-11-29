@@ -1,10 +1,12 @@
+import { useState } from 'react'
 import { Alert } from '@/components/ui/Alert'
 import { Button } from '@/components/ui/Button'
 import { Card, CardHeader } from '@/components/ui/Card'
 import { PageHeader } from '@/components/ui/PageHeader'
+import { SelectField } from '@/components/ui/SelectField'
 import { Skeleton } from '@/components/ui/Skeleton'
 import { Table, TableBody, TableCell, TableHead, TableHeaderCell, TableRow } from '@/components/ui/Table'
-import { useMonedas, useResumenGeografia, useTiposVehiculo } from '../api/catalogos.queries'
+import { useMonedas, usePaises, useResumenGeografia, useTiposVehiculo } from '../api/catalogos.queries'
 
 const numero = new Intl.NumberFormat('es-HN', { maximumFractionDigits: 2 })
 
@@ -15,7 +17,10 @@ function formatoMedida(valor: number) {
 export function CatalogosPage() {
   const tipos = useTiposVehiculo()
   const monedas = useMonedas()
-  const geografia = useResumenGeografia()
+  const [paisId, setPaisId] = useState('')
+  const paises = usePaises()
+  const paisSeleccionadoId = paisId || paises.data?.[0]?.id || ''
+  const geografia = useResumenGeografia(paisSeleccionadoId)
 
   return (
     <div className="flex flex-col gap-6">
@@ -60,7 +65,7 @@ export function CatalogosPage() {
                         <TableCell key={cellIndex}>
                           <Skeleton className="h-4 w-24" />
                         </TableCell>
-                    ))}
+                      ))}
                   </TableRow>
                 ))
                 ) : tipos.data.length === 0 ? (
@@ -152,10 +157,42 @@ export function CatalogosPage() {
 
         <section aria-label="Geografía">
           <Card>
-            <CardHeader id="geografia-title" title="Geografía" description="Catálogo de solo lectura" />
-            {geografia.isError ? (
-              <div className="p-6">
-                <Alert tone="error" title="No pudimos cargar el catálogo geográfico">
+            <CardHeader
+              id="geografia-title"
+              title="Geografía"
+              description="Selecciona un país para consultar su cobertura."
+            />
+            <div className="flex flex-col gap-4 p-6">
+              {paises.isError ? (
+                <Alert tone="error" title="No pudimos cargar los países">
+                  <div className="flex flex-wrap items-center gap-3">
+                    <span>Revisa tu conexión e inténtalo de nuevo.</span>
+                    <Button variant="secondary" onClick={() => void paises.refetch()}>
+                      Reintentar
+                    </Button>
+                  </div>
+                </Alert>
+              ) : paises.isPending ? (
+                <Skeleton className="h-12 w-full" />
+              ) : paises.data.length === 0 ? (
+                <p className="text-label text-asfalto-3">No hay países registrados.</p>
+              ) : (
+                <SelectField
+                  label="País"
+                  value={paisSeleccionadoId}
+                  onChange={(event) => setPaisId(event.target.value)}
+                  disabled={paises.data.length === 0}
+                >
+                  {paises.data.map((pais) => (
+                    <option key={pais.id} value={pais.id}>
+                      {pais.nombre} ({pais.codigoIso})
+                    </option>
+                  ))}
+                </SelectField>
+              )}
+
+              {paises.isSuccess && paises.data.length > 0 && (geografia.isError ? (
+                <Alert tone="error" title="No pudimos cargar la geografía del país">
                   <div className="flex flex-wrap items-center gap-3">
                     <span>Revisa tu conexión e inténtalo de nuevo.</span>
                     <Button variant="secondary" onClick={() => void geografia.refetch()}>
@@ -163,38 +200,28 @@ export function CatalogosPage() {
                     </Button>
                   </div>
                 </Alert>
-              </div>
-            ) : (
-              <div className="divide-y divide-linea px-6">
-                {geografia.isPending ? (
-                  Array.from({ length: 3 }, (_, index) => (
+              ) : geografia.isPending ? (
+                <div className="flex flex-col divide-y divide-linea">
+                  {Array.from({ length: 2 }, (_, index) => (
                     <div key={index} className="flex items-center justify-between gap-4 py-4">
                       <Skeleton className="h-4 w-40" />
                       <Skeleton className="h-4 w-16" />
                     </div>
-                  ))
-                ) : (
-                  <>
-                    <div className="flex items-center justify-between gap-4 py-4 text-label">
-                      <span>Países</span>
-                      <span className="text-right font-mono">
-                        {numero.format(geografia.data.paises.length)}
-                        {geografia.data.paises.length > 0 &&
-                          ` · ${geografia.data.paises.map((pais) => pais.codigoIso).join(', ')}`}
-                      </span>
-                    </div>
-                    <div className="flex items-center justify-between gap-4 py-4 text-label">
-                      <span>Departamentos</span>
-                      <span className="font-mono">{numero.format(geografia.data.totalDepartamentos)}</span>
-                    </div>
-                    <div className="flex items-center justify-between gap-4 py-4 text-label">
-                      <span>Ciudades y municipios</span>
-                      <span className="font-mono">{numero.format(geografia.data.totalCiudades)}</span>
-                    </div>
-                  </>
-                )}
-              </div>
-            )}
+                  ))}
+                </div>
+              ) : (
+                <div className="flex flex-col divide-y divide-linea">
+                  <div className="flex items-center justify-between gap-4 py-4 text-label">
+                    <span>Departamentos</span>
+                    <span className="font-mono">{numero.format(geografia.data.totalDepartamentos)}</span>
+                  </div>
+                  <div className="flex items-center justify-between gap-4 py-4 text-label">
+                    <span>Ciudades y municipios</span>
+                    <span className="font-mono">{numero.format(geografia.data.totalCiudades)}</span>
+                  </div>
+                </div>
+              ))}
+            </div>
           </Card>
         </section>
       </div>
