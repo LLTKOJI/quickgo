@@ -1,3 +1,4 @@
+<<<<<<< HEAD
 import { BrowserRouter, Routes, Route, Navigate } from 'react-router-dom';
 import MainLayout from './shared/components/MainLayout';
 import EnviosLista from './features/envios/components/EnviosLista';
@@ -18,6 +19,11 @@ function App() {
       </Routes>
     </BrowserRouter>
   );
-}
+=======
+import { RouterProvider } from 'react-router'
+import { router } from '@/app/router'
 
-export default App;
+export default function App() {
+  return <RouterProvider router={router} />
+>>>>>>> 58a1f55d3874392430b44b8d9ba8baf62725e986
+}

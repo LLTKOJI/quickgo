@@ -55,7 +55,7 @@ public static class AuthExtensions {
             auth.AddScheme<AuthenticationSchemeOptions, DevHeaderAuthHandler>(DevHeaderAuthHandler.Scheme, _ => { });
         }
 
-        services.AddAuthorization();
+        services.AddAuthorization(Politicas.Registrar);
         services.AddHttpContextAccessor();
         services.AddScoped<ITenantContext, HttpTenantContext>();
 

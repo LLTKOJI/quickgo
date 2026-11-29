@@ -8,8 +8,5 @@
   },
   "keywords": [],
   "author": "",
-  "license": "ISC",
-  "dependencies": {
-    "vite": "^8.3.8"
-  }
+  "license": "ISC"
 }
