@@ -2,6 +2,7 @@ import { createBrowserRouter, Navigate } from 'react-router'
 import { DashboardPage } from '@/features/dashboard'
 import { LoginPage } from '@/features/login'
 import { RegistroPage } from '@/features/registro'
+import EnviosLista from '@/features/envios/components/EnviosLista'
 import { PublicarSubastaPage, PujarPage, SubastaDetallePage, SubastasPage } from '@/features/subastas'
 import { VehiculoDetallePage, VehiculoNuevoPage, VehiculosPage } from '@/features/vehiculos'
 import { AppLayout } from '@/layouts/AppLayout'
@@ -11,7 +12,7 @@ import { PlaceholderPage } from '@/layouts/PlaceholderPage'
 import { GuestOnly, RequireRole, RequireSession } from './guards'
 
 // Módulos con pantalla propia; el resto del menú usa PlaceholderPage hasta construirse.
-const CONSTRUIDOS = new Set(['/panel', '/subastas', '/vehiculos'])
+const CONSTRUIDOS = new Set(['/panel', '/subastas', '/vehiculos', '/envios'])
 
 const moduleRoutes = NAV_ITEMS.filter((item) => !CONSTRUIDOS.has(item.path)).map((item) => ({
   path: item.path,
@@ -86,6 +87,18 @@ const vehiculosRoutes = [
   },
 ]
 
+// Mismos roles que el endpoint GET de EnviosController.
+const enviosRoutes = [
+  {
+    path: '/envios',
+    element: (
+      <RequireRole roles={['Admin', 'Despachador', 'Conductor']}>
+        <EnviosLista />
+      </RequireRole>
+    ),
+  },
+]
+
 export const router = createBrowserRouter([
   { path: '/', element: <Navigate to="/panel" replace /> },
   {
@@ -105,7 +118,13 @@ export const router = createBrowserRouter([
         <AppLayout />
       </RequireSession>
     ),
-    children: [{ path: '/panel', element: <DashboardPage /> }, ...subastasRoutes, ...vehiculosRoutes, ...moduleRoutes],
+    children: [
+      { path: '/panel', element: <DashboardPage /> },
+      ...subastasRoutes,
+      ...vehiculosRoutes,
+      ...enviosRoutes,
+      ...moduleRoutes,
+    ],
   },
   { path: '*', element: <Navigate to="/panel" replace /> },
 ])
