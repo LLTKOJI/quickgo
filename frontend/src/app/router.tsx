@@ -19,8 +19,15 @@ import EnvioDetalle from '@/features/envios/components/EnvioDetalle'
 import EnvioNuevo from '@/features/envios/components/EnvioNuevo'
 
 // Módulos con pantalla propia; el resto del menú usa PlaceholderPage hasta construirse.
-const CONSTRUIDOS = new Set(['/panel', '/subastas', '/vehiculos', '/catalogos'])
-const CONSTRUIDOS = new Set(['/panel', '/subastas', '/vehiculos', '/envios', '/conductores', '/usuarios'])
+const CONSTRUIDOS = new Set([
+  '/panel',
+  '/subastas',
+  '/vehiculos',
+  '/catalogos',
+  '/envios',
+  '/conductores',
+  '/usuarios',
+])
 
 const moduleRoutes = NAV_ITEMS.filter((item) => !CONSTRUIDOS.has(item.path)).map((item) => ({
   path: item.path,
@@ -180,8 +187,6 @@ export const router = createBrowserRouter([
           </RequireRole>
         ),
       },
-      ...subastasRoutes,
-      ...vehiculosRoutes,
       ...subastasRoutes,
       ...vehiculosRoutes,
       ...conductoresRoutes,
