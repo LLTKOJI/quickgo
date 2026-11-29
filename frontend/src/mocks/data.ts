@@ -245,6 +245,23 @@ export const direcciones: DireccionOpcion[] = [
   direccion(LCE, 'Almacén La Ceiba, 1 avenida', 'Barrio El Centro'),
 ]
 
+export const clientes = [
+  {
+    id: 'c-1',
+    primerNombre: 'Agro Insumos',
+    segundoNombre: null,
+    primerApellido: 'Honduras S.A.',
+    segundoApellido: null,
+  },
+  {
+    id: 'c-2',
+    primerNombre: 'Importadora',
+    segundoNombre: null,
+    primerApellido: 'del Caribe',
+    segundoApellido: null,
+  },
+]
+
 export const conductores: ConductorOpcion[] = [
   ['k-mc', 'Marco Antonio Castillo', 'Interno'],
   ['k-jm', 'José Mejía', 'Interno'],

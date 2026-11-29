@@ -7,6 +7,7 @@ import {
   DEMO_PASSWORD,
   demoRoles,
   demoUsers,
+  clientes,
   direcciones,
   documentosVehiculo,
   asignaciones,
@@ -104,6 +105,11 @@ export async function mockRequest<T>(path: string, { method, body, token }: Mock
   if (route === 'GET /catalogos/roles') {
     requireRole(token, ['Admin'])
     return demoRoles as T
+  }
+
+  if (route === 'GET /clientes') {
+    requireRole(token, ['Admin', 'Despachador'])
+    return clientes as T
   }
 
   if (route === 'GET /usuarios') {
@@ -210,6 +216,70 @@ export async function mockRequest<T>(path: string, { method, body, token }: Mock
         delete rest.conductorNombre
         return rest
       }) as T
+  }
+
+  if (route === 'POST /envios') {
+    requireRole(token, ['Admin', 'Despachador'])
+    const request = body as {
+      clienteId: string
+      origenDireccionId: string
+      destinoDireccionId: string
+      tipoServicio: 'Carga' | 'Grua' | 'Maquinaria'
+      fechaProgramada: string
+      pesoKg: number
+      volumenM3: number | null
+      tarifa: number
+    }
+    const cliente = clientes.find((item) => item.id === request.clienteId)
+    const origen = direcciones.find((item) => item.id === request.origenDireccionId)
+    const destino = direcciones.find((item) => item.id === request.destinoDireccionId)
+    if (!cliente || !origen || !destino) {
+      throw new ApiError(400, 'Referencia inválida', 'Selecciona un cliente y direcciones válidas.')
+    }
+    const envio = {
+      id: crypto.randomUUID(),
+      clienteId: cliente.id,
+      clienteNombre: [cliente.primerNombre, cliente.segundoNombre, cliente.primerApellido, cliente.segundoApellido]
+        .filter(Boolean).join(' '),
+      subastaId: null,
+      origenDireccionId: origen.id,
+      destinoDireccionId: destino.id,
+      vehiculoId: null,
+      conductorId: null,
+      tipoServicio: request.tipoServicio,
+      estado: 'Pendiente' as const,
+      pesoKg: request.pesoKg,
+      volumenM3: request.volumenM3,
+      fechaProgramada: request.fechaProgramada,
+      tarifa: request.tarifa,
+      costoExterno: 0,
+      margen: request.tarifa,
+      origen: { id: origen.id, texto: [origen.ciudadNombre, origen.callePrincipal].join(', '), lat: origen.lat, lng: origen.lng },
+      destino: { id: destino.id, texto: [destino.ciudadNombre, destino.callePrincipal].join(', '), lat: destino.lat, lng: destino.lng },
+      vehiculoPlaca: null,
+      conductorNombre: null,
+    }
+    envios.unshift(envio)
+    return envio as T
+  }
+
+  const seguimientoMatch = url.pathname.match(/^\/envios\/([^/]+)\/seguimiento$/)
+  if (method === 'GET' && seguimientoMatch) {
+    requireRole(token, ['Admin', 'Despachador', 'Conductor'])
+    if (!envios.some((item) => item.id === seguimientoMatch[1])) {
+      throw new ApiError(404, 'No encontrado', 'El envío no existe.')
+    }
+    return [] as T
+  }
+
+  const estadoEnvioMatch = url.pathname.match(/^\/envios\/([^/]+)\/estado$/)
+  if (method === 'PATCH' && estadoEnvioMatch) {
+    requireRole(token, ['Admin', 'Despachador', 'Conductor'])
+    const envio = envios.find((item) => item.id === estadoEnvioMatch[1])
+    if (!envio) throw new ApiError(404, 'No encontrado', 'El envío no existe.')
+    const { estado } = body as { estado: typeof envio.estado }
+    envio.estado = estado
+    return envio as T
   }
 
   const envioMatch = url.pathname.match(/^\/envios\/([^/]+)$/)
