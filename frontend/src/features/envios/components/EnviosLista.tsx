@@ -58,12 +58,45 @@ export default function EnviosLista() {
           <p className="text-gray-500 dark:text-gray-400">Gestiona los envíos activos de tu flota</p>
         </div>
         
-        {/* <-- NUEVO: Cambiamos el <button> por un <Link> */}
         <Link to="/envios/nuevo" className="flex items-center gap-2 bg-ambar hover:bg-ambar-hover text-asfalto px-4 py-2 rounded-lg font-medium transition-colors">
           <Plus size={20} />
           Nuevo envío
         </Link>
       </div>
+
+      {/* --- TARJETAS DE RESUMEN (PASO 2) --- */}
+      <div className="grid grid-cols-1 md:grid-cols-3 gap-4 mb-6">
+        <div className="bg-white dark:bg-asfalto-2 p-5 rounded-xl border border-gray-200 dark:border-gray-800 shadow-sm">
+          <p className="text-xs font-semibold text-gray-500 dark:text-gray-400 uppercase tracking-wider mb-1">Envíos en Ruta</p>
+          <div className="flex items-end justify-between">
+            <p className="text-3xl font-display font-bold">
+              {envios.filter(e => e.estado === 'EnCurso' || e.estado === 'En ruta').length}
+            </p>
+            <span className="text-xs text-blue-600 bg-blue-50 dark:bg-blue-900/30 px-2 py-1 rounded-md mb-1">Activos</span>
+          </div>
+        </div>
+        
+        <div className="bg-white dark:bg-asfalto-2 p-5 rounded-xl border border-gray-200 dark:border-gray-800 shadow-sm">
+          <p className="text-xs font-semibold text-gray-500 dark:text-gray-400 uppercase tracking-wider mb-1">Pendientes / Asignados</p>
+          <div className="flex items-end justify-between">
+            <p className="text-3xl font-display font-bold">
+              {envios.filter(e => e.estado === 'Pendiente' || e.estado === 'Asignado').length}
+            </p>
+            <span className="text-xs text-amber-600 bg-amber-50 dark:bg-amber-900/30 px-2 py-1 rounded-md mb-1">Por salir</span>
+          </div>
+        </div>
+
+        <div className="bg-white dark:bg-asfalto-2 p-5 rounded-xl border border-gray-200 dark:border-gray-800 shadow-sm">
+          <p className="text-xs font-semibold text-gray-500 dark:text-gray-400 uppercase tracking-wider mb-1">Completados</p>
+          <div className="flex items-end justify-between">
+            <p className="text-3xl font-display font-bold">
+              {envios.filter(e => e.estado === 'Completado').length}
+            </p>
+            <span className="text-xs text-green-600 bg-green-50 dark:bg-green-900/30 px-2 py-1 rounded-md mb-1">Histórico</span>
+          </div>
+        </div>
+      </div>
+      {/* ----------------------------------- */}
 
       {/* Buscador */}
       <div className="mb-6 relative">
@@ -80,7 +113,7 @@ export default function EnviosLista() {
       {/* Tabla */}
       <div className="bg-white dark:bg-asfalto-2 rounded-xl shadow-sm border border-gray-200 dark:border-gray-800 overflow-hidden">
         <div className="overflow-x-auto">
-                    <table className="w-full text-left border-collapse min-w-[600px]"> 
+          <table className="w-full text-left border-collapse min-w-[600px]"> 
             <thead>
               <tr className="border-b border-gray-200 dark:border-gray-800 text-xs uppercase tracking-wider text-gray-500 dark:text-gray-400">
                 <th className="p-4 font-medium">Código</th>
@@ -98,7 +131,6 @@ export default function EnviosLista() {
               ) : (
                 enviosFiltrados.map((envio) => (
                   <tr key={envio.id} className="hover:bg-gray-50 dark:hover:bg-asfalto/50 transition-colors cursor-pointer">
-                    {/* <-- NUEVO: Envolvemos el código en un Link para ir al detalle */}
                     <td className="p-4 font-mono font-medium text-sm">
                       <Link to={`/envios/${envio.id}`} className="hover:text-ambar block w-full">
                         {envio.codigo}
