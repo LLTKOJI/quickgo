@@ -1,9 +1,11 @@
 import { ApiError } from '@/lib/http'
+import type { ActualizarUsuarioRequest, CrearUsuarioRequest, Usuario } from '@/features/usuarios/types'
 import type { PujaDetalle, Subasta, SubastaAbierta } from '@/features/subastas/types'
 import type { Asignacion, DocumentoVehiculo, Vehiculo } from '@/features/vehiculos/types'
 import {
   conductores,
   DEMO_PASSWORD,
+  demoRoles,
   demoUsers,
   direcciones,
   documentosVehiculo,
@@ -15,6 +17,7 @@ import {
   subastas,
   tiposVehiculo,
   vehiculos,
+  usuariosDemo,
 } from './data'
 
 interface MockOptions {
@@ -24,6 +27,7 @@ interface MockOptions {
 }
 
 const delay = (ms: number) => new Promise((resolve) => setTimeout(resolve, ms))
+const demoPasswords: Record<string, string> = {}
 
 function rolFromToken(token: string | undefined): string {
   if (!token?.startsWith('mock.')) throw new ApiError(401, 'No autenticado', 'Tu sesión expiró.')
@@ -33,6 +37,37 @@ function rolFromToken(token: string | undefined): string {
 function requireRole(token: string | undefined, roles: string[]) {
   if (!roles.includes(rolFromToken(token))) {
     throw new ApiError(403, 'Prohibido', 'Tu rol no tiene permiso para esta acción.')
+  }
+}
+
+function empresaFromToken(token: string | undefined): string {
+  if (!token?.startsWith('mock.')) throw new ApiError(401, 'No autenticado', 'Tu sesión expiró.')
+  return token.split('.')[2] ?? ''
+}
+
+function emailFromToken(token: string | undefined): string {
+  if (!token?.startsWith('mock.')) throw new ApiError(401, 'No autenticado', 'Tu sesión expiró.')
+  return decodeURIComponent(token.split('.')[3] ?? '')
+}
+
+function rolCompatible(rol: string, tipoEmpresa: string): boolean {
+  return rol === 'Admin' || (tipoEmpresa === 'Transportista' && ['Despachador', 'Conductor'].includes(rol)) ||
+    (tipoEmpresa === 'Contratante' && rol === 'Contratante')
+}
+
+function usuarioResponse(usuario: Usuario & { tipoEmpresa: string }): Usuario {
+  return {
+    id: usuario.id,
+    rolId: usuario.rolId,
+    rol: usuario.rol,
+    nombreCompleto: usuario.nombreCompleto,
+    primerNombre: usuario.primerNombre,
+    segundoNombre: usuario.segundoNombre,
+    primerApellido: usuario.primerApellido,
+    segundoApellido: usuario.segundoApellido,
+    telefono: usuario.telefono,
+    email: usuario.email,
+    activo: usuario.activo,
   }
 }
 
@@ -46,12 +81,12 @@ export async function mockRequest<T>(path: string, { method, body, token }: Mock
   if (route === 'POST /auth/login') {
     const { email, password } = body as { email: string; password: string }
     const user = demoUsers[email.toLowerCase()]
-    if (!user || password !== DEMO_PASSWORD) {
+    if (!user || password !== (demoPasswords[email.toLowerCase()] ?? DEMO_PASSWORD)) {
       throw new ApiError(401, 'No autenticado', 'Credenciales inválidas.')
     }
     return {
       ...user,
-      token: `mock.${user.rol}.${user.tipoEmpresa}`,
+      token: `mock.${user.rol}.${user.tipoEmpresa}.${encodeURIComponent(email.toLowerCase())}`,
       expiraEn: new Date(Date.now() + 8 * 3_600_000).toISOString(),
     } as T
   }
@@ -64,6 +99,101 @@ export async function mockRequest<T>(path: string, { method, body, token }: Mock
       tipoEmpresa: request.tipo,
     }
     return { id: crypto.randomUUID(), ...request, slug: request.nombreComercial.toLowerCase(), activa: true } as T
+  }
+
+  if (route === 'GET /catalogos/roles') {
+    requireRole(token, ['Admin'])
+    return demoRoles as T
+  }
+
+  if (route === 'GET /usuarios') {
+    requireRole(token, ['Admin'])
+    const tipoEmpresa = empresaFromToken(token)
+    return usuariosDemo.filter((usuario) => usuario.tipoEmpresa === tipoEmpresa).map(usuarioResponse) as T
+  }
+
+  if (route === 'POST /usuarios') {
+    requireRole(token, ['Admin'])
+    const request = body as CrearUsuarioRequest
+    const email = request.email.trim().toLowerCase()
+    const tipoEmpresa = empresaFromToken(token)
+    const rol = demoRoles.find((item) => item.id === request.rolId)
+    if (Object.hasOwn(demoUsers, email)) throw new ApiError(409, 'Registro duplicado', 'El email ya está registrado.')
+    if (!rol || !rolCompatible(rol.nombre, tipoEmpresa)) {
+      throw new ApiError(400, 'Datos inválidos', 'El rol no está permitido en esta empresa.', { rolId: ['El rol no está permitido en esta empresa.'] })
+    }
+    const nombreCompleto = [request.primerNombre, request.segundoNombre, request.primerApellido, request.segundoApellido]
+      .filter(Boolean)
+      .join(' ')
+    const usuario: Usuario & { tipoEmpresa: string } = {
+      id: crypto.randomUUID(),
+      rolId: rol.id,
+      rol: rol.nombre,
+      nombreCompleto,
+      primerNombre: request.primerNombre.trim(),
+      segundoNombre: request.segundoNombre?.trim() || null,
+      primerApellido: request.primerApellido.trim(),
+      segundoApellido: request.segundoApellido?.trim() || null,
+      telefono: request.telefono?.trim() || null,
+      email,
+      activo: true,
+      tipoEmpresa,
+    }
+    usuariosDemo.unshift(usuario)
+    demoUsers[email] = { nombreCompleto, rol: rol.nombre, tipoEmpresa: tipoEmpresa as 'Transportista' | 'Contratante' }
+    demoPasswords[email] = request.password
+    return usuarioResponse(usuario) as T
+  }
+
+  const usuarioMatch = url.pathname.match(/^\/usuarios\/([^/]+)(?:\/(desactivar))?$/)
+  if (usuarioMatch) {
+    requireRole(token, ['Admin'])
+    const [, id, accion = ''] = usuarioMatch
+    const tipoEmpresa = empresaFromToken(token)
+    const usuario = usuariosDemo.find((item) => item.id === id && item.tipoEmpresa === tipoEmpresa)
+    if (!usuario) throw new ApiError(404, 'No encontrado', 'El usuario no existe.')
+
+    if (method === 'PUT' && !accion) {
+      const request = body as ActualizarUsuarioRequest
+      const rol = demoRoles.find((item) => item.id === request.rolId)
+      if (!rol || !rolCompatible(rol.nombre, tipoEmpresa)) {
+        throw new ApiError(400, 'Datos inválidos', 'El rol no está permitido en esta empresa.', { rolId: ['El rol no está permitido en esta empresa.'] })
+      }
+      if (usuario.activo && usuario.rol === 'Admin' && rol.nombre !== 'Admin' &&
+        usuariosDemo.filter((item) => item.tipoEmpresa === tipoEmpresa && item.activo && item.rol === 'Admin').length <= 1) {
+        throw new ApiError(409, 'Operación no permitida', 'No se puede quitar el rol Admin al último administrador de la empresa.')
+      }
+      Object.assign(usuario, {
+        primerNombre: request.primerNombre.trim(),
+        segundoNombre: request.segundoNombre?.trim() || null,
+        primerApellido: request.primerApellido.trim(),
+        segundoApellido: request.segundoApellido?.trim() || null,
+        telefono: request.telefono?.trim() || null,
+        rolId: rol.id,
+        rol: rol.nombre,
+        nombreCompleto: [request.primerNombre, request.segundoNombre, request.primerApellido, request.segundoApellido]
+          .filter(Boolean)
+          .join(' '),
+      })
+      demoUsers[usuario.email.toLowerCase()] = {
+        nombreCompleto: usuario.nombreCompleto,
+        rol: usuario.rol,
+        tipoEmpresa: tipoEmpresa as 'Transportista' | 'Contratante',
+      }
+      return usuarioResponse(usuario) as T
+    }
+
+    if (method === 'PATCH' && accion === 'desactivar') {
+      if (usuario.email.toLowerCase() === emailFromToken(token)) {
+        throw new ApiError(409, 'Operación no permitida', 'No puedes desactivar tu propio usuario.')
+      }
+      if (usuario.activo && usuario.rol === 'Admin' &&
+        usuariosDemo.filter((item) => item.tipoEmpresa === tipoEmpresa && item.activo && item.rol === 'Admin').length <= 1) {
+        throw new ApiError(409, 'Operación no permitida', 'No se puede desactivar al último administrador de la empresa.')
+      }
+      usuario.activo = false
+      return usuarioResponse(usuario) as T
+    }
   }
 
   if (route === 'GET /envios') {
