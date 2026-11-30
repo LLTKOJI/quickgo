@@ -151,6 +151,7 @@ public class DireccionesController : ControllerBase {
             Id = d.Id,
             ClienteId = d.ClienteId,
             CiudadId = d.CiudadId,
+            DepartamentoId = d.Ciudad?.DepartamentoId ?? Guid.Empty,
             CiudadNombre = d.Ciudad?.Nombre ?? string.Empty,
             CallePrincipal = d.CallePrincipal,
             NumeroExterior = d.NumeroExterior,

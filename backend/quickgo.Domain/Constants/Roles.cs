@@ -9,6 +9,7 @@ public static class Roles {
     // Combinaciones para [Authorize(Roles = ...)]
     public const string AdminDespachador = Admin + "," + Despachador;
     public const string AdminDespachadorConductor = Admin + "," + Despachador + "," + Conductor;
+    public const string AdminDespachadorConductorContratante = Admin + "," + Despachador + "," + Conductor + "," + Contratante;
 
     public static readonly string[] Todos = { Admin, Despachador, Conductor, Contratante };
 }

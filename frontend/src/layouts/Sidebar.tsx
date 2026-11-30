@@ -15,7 +15,7 @@ interface SidebarProps {
 
 export function Sidebar({ session, onNavigate }: SidebarProps) {
   const navigate = useNavigate()
-  const groups = navigationFor(session.rol)
+  const groups = navigationFor(session.rol, session.tipoEmpresa)
 
   return (
     <div className="flex h-full flex-col bg-asfalto text-linea">

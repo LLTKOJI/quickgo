@@ -2,6 +2,9 @@ import { ApiError } from '@/lib/http'
 import type { ActualizarUsuarioRequest, CrearUsuarioRequest, Usuario } from '@/features/usuarios/types'
 import type { PujaDetalle, Subasta, SubastaAbierta } from '@/features/subastas/types'
 import type { Asignacion, DocumentoVehiculo, Vehiculo } from '@/features/vehiculos/types'
+import type { Contacto, ContactoRequest } from '@/features/contactos/types'
+import type { Ciudad, Departamento, Direccion, DireccionRequest, Pais } from '@/features/direcciones/types'
+import type { EmpresaPerfil } from '@/features/mi-empresa/types'
 import {
   conductores,
   DEMO_PASSWORD,
@@ -29,6 +32,48 @@ interface MockOptions {
 
 const delay = (ms: number) => new Promise((resolve) => setTimeout(resolve, ms))
 const demoPasswords: Record<string, string> = {}
+const contactosDemo = new Map<string, Contacto[]>()
+const empresasPorCuenta = new Map<string, EmpresaPerfil>([
+  ['cliente@quickgo.demo', {
+    id: 'e-agro-insumos-demo',
+    nombreComercial: 'Agro Insumos Honduras',
+    razonSocial: 'Agro Insumos Honduras S.A.',
+    slug: 'agro-insumos-honduras',
+    rtn: '08010000000000',
+    tipo: 'Contratante',
+    plan: 'Basico',
+    activa: true,
+  }],
+])
+const paisesDemo: Pais[] = [{ id: 'p-hnd', nombre: 'Honduras', codigoIso: 'HND' }]
+const departamentosDemo: Departamento[] = [
+  { id: 'd-cortes', paisId: 'p-hnd', nombre: 'Cortés' },
+  { id: 'd-francisco-morazan', paisId: 'p-hnd', nombre: 'Francisco Morazán' },
+  { id: 'd-atlantida', paisId: 'p-hnd', nombre: 'Atlántida' },
+  { id: 'd-choluteca', paisId: 'p-hnd', nombre: 'Choluteca' },
+  { id: 'd-comayagua', paisId: 'p-hnd', nombre: 'Comayagua' },
+]
+const ciudadesDemo: Ciudad[] = [
+  { id: 'c-d-sps', departamentoId: 'd-cortes', nombre: 'San Pedro Sula', codigoPostal: null },
+  { id: 'c-d-tgu', departamentoId: 'd-francisco-morazan', nombre: 'Tegucigalpa', codigoPostal: null },
+  { id: 'c-d-lce', departamentoId: 'd-atlantida', nombre: 'La Ceiba', codigoPostal: null },
+  { id: 'c-d-cho', departamentoId: 'd-choluteca', nombre: 'Choluteca', codigoPostal: null },
+  { id: 'c-d-pco', departamentoId: 'd-cortes', nombre: 'Puerto Cortés', codigoPostal: null },
+  { id: 'c-d-cmy', departamentoId: 'd-comayagua', nombre: 'Comayagua', codigoPostal: null },
+]
+const direccionesPorCuenta = new Map<string, Direccion[]>()
+
+function direccionesDeCuenta(email: string): Direccion[] {
+  let items = direccionesPorCuenta.get(email)
+  if (!items) {
+    items = direcciones.map((item) => ({
+      ...item,
+      departamentoId: ciudadesDemo.find((ciudad) => ciudad.id === item.ciudadId)?.departamentoId ?? '',
+    }))
+    direccionesPorCuenta.set(email, items)
+  }
+  return items
+}
 
 function rolFromToken(token: string | undefined): string {
   if (!token?.startsWith('mock.')) throw new ApiError(401, 'No autenticado', 'Tu sesión expiró.')
@@ -38,6 +83,13 @@ function rolFromToken(token: string | undefined): string {
 function requireRole(token: string | undefined, roles: string[]) {
   if (!roles.includes(rolFromToken(token))) {
     throw new ApiError(403, 'Prohibido', 'Tu rol no tiene permiso para esta acción.')
+  }
+}
+
+function requireEmpresaContratante(token: string | undefined) {
+  requireRole(token, ['Admin', 'Contratante'])
+  if (empresaFromToken(token) !== 'Contratante') {
+    throw new ApiError(403, 'Prohibido', 'Esta acción solo está disponible para empresas cliente.')
   }
 }
 
@@ -93,13 +145,41 @@ export async function mockRequest<T>(path: string, { method, body, token }: Mock
   }
 
   if (route === 'POST /empresas/registro') {
-    const request = body as { email: string; nombreComercial: string; tipo: 'Transportista' | 'Contratante' }
-    demoUsers[request.email.toLowerCase()] = {
+    const request = body as {
+      email: string
+      password: string
+      nombreComercial: string
+      razonSocial: string
+      rtn: string
+      tipo: EmpresaPerfil['tipo']
+      plan: EmpresaPerfil['plan']
+    }
+    const email = request.email.toLowerCase()
+    const empresa: EmpresaPerfil = {
+      id: crypto.randomUUID(),
+      nombreComercial: request.nombreComercial,
+      razonSocial: request.razonSocial,
+      slug: request.nombreComercial.toLowerCase(),
+      rtn: request.rtn,
+      tipo: request.tipo,
+      plan: request.plan ?? 'Basico',
+      activa: true,
+    }
+    demoPasswords[email] = request.password
+    demoUsers[email] = {
       nombreCompleto: request.nombreComercial,
       rol: 'Admin',
       tipoEmpresa: request.tipo,
     }
-    return { id: crypto.randomUUID(), ...request, slug: request.nombreComercial.toLowerCase(), activa: true } as T
+    empresasPorCuenta.set(email, empresa)
+    return { ...request, ...empresa } as T
+  }
+
+  if (route === 'GET /empresas/mia') {
+    requireEmpresaContratante(token)
+    const empresa = empresasPorCuenta.get(emailFromToken(token))
+    if (!empresa) throw new ApiError(404, 'No encontrada', 'La empresa no existe.')
+    return empresa as T
   }
 
   if (route === 'GET /catalogos/roles') {
@@ -116,6 +196,45 @@ export async function mockRequest<T>(path: string, { method, body, token }: Mock
     requireRole(token, ['Admin'])
     const tipoEmpresa = empresaFromToken(token)
     return usuariosDemo.filter((usuario) => usuario.tipoEmpresa === tipoEmpresa).map(usuarioResponse) as T
+  }
+
+  if (route === 'GET /contactos') {
+    requireEmpresaContratante(token)
+    return (contactosDemo.get(emailFromToken(token)) ?? []) as T
+  }
+
+  if (route === 'POST /contactos') {
+    requireEmpresaContratante(token)
+    const request = body as ContactoRequest
+    const email = emailFromToken(token)
+    const items = contactosDemo.get(email) ?? []
+    const contacto: Contacto = {
+      id: crypto.randomUUID(),
+      ...request,
+      activo: true,
+    }
+    items.unshift(contacto)
+    contactosDemo.set(email, items)
+    return contacto as T
+  }
+
+  const contactoMatch = url.pathname.match(/^\/contactos\/([^/]+)(?:\/(desactivar))?$/)
+  if (contactoMatch) {
+    requireEmpresaContratante(token)
+    const [, id, accion = ''] = contactoMatch
+    const items = contactosDemo.get(emailFromToken(token)) ?? []
+    const contacto = items.find((item) => item.id === id)
+    if (!contacto) throw new ApiError(404, 'No encontrado', 'El contacto no existe.')
+
+    if (method === 'PUT' && !accion) {
+      Object.assign(contacto, body as ContactoRequest)
+      return contacto as T
+    }
+
+    if (method === 'PATCH' && accion === 'desactivar') {
+      contacto.activo = false
+      return contacto as T
+    }
   }
 
   if (route === 'POST /usuarios') {
@@ -301,13 +420,13 @@ export async function mockRequest<T>(path: string, { method, body, token }: Mock
   }
 
   if (route === 'GET /subastas/mias') {
-    requireRole(token, ['Contratante'])
+    requireEmpresaContratante(token)
     const estado = params.get('estado')
     return subastas.map(conConteo).filter((item) => !estado || item.estado === estado) as T
   }
 
   if (route === 'POST /subastas') {
-    requireRole(token, ['Contratante'])
+    requireEmpresaContratante(token)
     const request = body as Omit<Subasta, 'id' | 'estado' | 'totalPujas' | 'envioId' | 'tipoVehiculo'>
     if (new Date(request.fechaCierre).getTime() <= Date.now()) {
       throw validacion('FechaCierre', 'La fecha de cierre debe estar en el futuro.')
@@ -333,11 +452,11 @@ export async function mockRequest<T>(path: string, { method, body, token }: Mock
     const key = `${method} ${accion}`
 
     if (key === 'GET ') {
-      requireRole(token, ['Contratante'])
+      requireEmpresaContratante(token)
       return conConteo(subasta) as T
     }
     if (key === 'GET pujas') {
-      requireRole(token, ['Contratante'])
+      requireEmpresaContratante(token)
       return pujas.filter((p) => p.subastaId === id).sort((a, b) => a.monto - b.monto) as T
     }
     if (key === 'GET mejor-oferta') {
@@ -378,13 +497,13 @@ export async function mockRequest<T>(path: string, { method, body, token }: Mock
       return null as T
     }
     if (key === 'PATCH cancelar') {
-      requireRole(token, ['Contratante'])
+      requireEmpresaContratante(token)
       if (subasta.estado !== 'Abierta') throw new ApiError(409, 'Transición inválida', 'Solo se puede cancelar una subasta Abierta.')
       subasta.estado = 'Cancelada'
       return conConteo(subasta) as T
     }
     if (key === 'PATCH adjudicar') {
-      requireRole(token, ['Contratante'])
+      requireEmpresaContratante(token)
       if (subasta.estado !== 'Abierta') throw new ApiError(409, 'Transición inválida', 'Solo se puede adjudicar una subasta Abierta.')
       const { pujaId } = body as { pujaId: string }
       const delaSubasta = pujas.filter((p) => p.subastaId === id)
@@ -400,10 +519,50 @@ export async function mockRequest<T>(path: string, { method, body, token }: Mock
 
   if (route === 'GET /catalogos/tipos-vehiculo') return tiposVehiculo as T
   if (route === 'GET /catalogos/monedas') return monedas as T
+  if (route === 'GET /catalogos/paises') return paisesDemo as T
+  if (route === 'GET /catalogos/departamentos') {
+    return departamentosDemo.filter((item) => item.paisId === params.get('paisId')) as T
+  }
+  if (route === 'GET /catalogos/ciudades') {
+    return ciudadesDemo.filter((item) => item.departamentoId === params.get('departamentoId')) as T
+  }
 
   if (route === 'GET /direcciones') {
     requireRole(token, ['Admin', 'Despachador', 'Contratante'])
-    return direcciones as T
+    const clienteId = params.get('clienteId')
+    return direccionesDeCuenta(emailFromToken(token))
+      .filter((item) => !clienteId || item.clienteId === clienteId) as T
+  }
+
+  if (route === 'POST /direcciones') {
+    requireRole(token, ['Admin', 'Despachador', 'Contratante'])
+    const request = body as DireccionRequest
+    const ciudad = ciudadesDemo.find((item) => item.id === request.ciudadId)
+    if (!ciudad) throw new ApiError(400, 'Datos inválidos', 'La ciudad seleccionada no existe.')
+
+    const creada: Direccion = {
+      id: crypto.randomUUID(),
+      ...request,
+      departamentoId: ciudad.departamentoId,
+      ciudadNombre: ciudad.nombre,
+    }
+    direccionesDeCuenta(emailFromToken(token)).unshift(creada)
+    return creada as T
+  }
+
+  const direccionMatch = url.pathname.match(/^\/direcciones\/([^/]+)$/)
+  if (direccionMatch && method === 'PUT') {
+    requireRole(token, ['Admin', 'Despachador', 'Contratante'])
+    const direccion = direccionesDeCuenta(emailFromToken(token)).find((item) => item.id === direccionMatch[1])
+    if (!direccion) throw new ApiError(404, 'No encontrado', 'La dirección no existe.')
+    const request = body as DireccionRequest
+    const ciudad = ciudadesDemo.find((item) => item.id === request.ciudadId)
+    if (!ciudad) throw new ApiError(400, 'Datos inválidos', 'La ciudad seleccionada no existe.')
+    Object.assign(direccion, request, {
+      departamentoId: ciudad.departamentoId,
+      ciudadNombre: ciudad.nombre,
+    })
+    return direccion as T
   }
 
   if (route === 'GET /conductores/licencias-por-vencer') {

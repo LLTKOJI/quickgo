@@ -21,7 +21,10 @@ export function extraerMensajeError(error: unknown): string {
 
 /** GET /conductores — Admin, Despachador y Conductor (solo su perfil). */
 export function listarConductores(filtro: ConductorFiltro = {}): Promise<Conductor[]> {
-  return api<Conductor[]>(`/conductores${query(filtro)}`)
+  return api<Conductor[]>(`/conductores${query({
+    estado: filtro.estado,
+    tipoConductor: filtro.tipoConductor,
+  })}`)
 }
 
 /** GET /conductores/{id} */

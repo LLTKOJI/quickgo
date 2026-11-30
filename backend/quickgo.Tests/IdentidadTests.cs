@@ -30,6 +30,22 @@ public class IdentidadTests {
     }
 
     [Fact]
+    public async Task ObtenerPorId_DevuelveLosDatosDelPerfilDeEmpresa() {
+        var s = _entorno.Servicios(new TenantFalso());
+        var registro = await s.Empresas.RegistrarAsync(
+            Registro("Agro Insumos", "0801-2", "admin@agro.hn", TipoEmpresa.Contratante));
+
+        var empresa = await s.Empresas.ObtenerPorIdAsync(registro.Valor!.Id);
+
+        Assert.NotNull(empresa);
+        Assert.Equal("Agro Insumos", empresa.NombreComercial);
+        Assert.Equal("Agro Insumos S.A.", empresa.RazonSocial);
+        Assert.Equal("0801-2", empresa.Rtn);
+        Assert.Equal(TipoEmpresa.Contratante, empresa.Tipo);
+        Assert.Null(await s.Empresas.ObtenerPorIdAsync(Guid.NewGuid()));
+    }
+
+    [Fact]
     public async Task Registro_RtnOEmailDuplicado_Responde409() {
         var s = _entorno.Servicios(new TenantFalso());
         await s.Empresas.RegistrarAsync(Registro());
