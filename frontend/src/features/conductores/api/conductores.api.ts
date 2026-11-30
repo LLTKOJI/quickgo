@@ -1,7 +1,6 @@
 import { api, query } from '@/lib/api'
-import type { Asignacion } from '@/features/vehiculos/types'
 import { ApiError } from '@/lib/http'
-import type { LicenciaPorVencer } from '../types'
+import type { LicenciaPorVencer, AsignacionConductor } from '../types'
 
 export function extraerMensajeError(error: unknown): string {
   if (error instanceof ApiError) {
@@ -10,10 +9,6 @@ export function extraerMensajeError(error: unknown): string {
     return error.message
   }
   return 'Ocurrió un error inesperado. Inténtalo de nuevo.'
-}
-
-export function listarLicenciasPorVencer(dias = 30) {
-  return api<LicenciaPorVencer[]>(`/conductores/licencias-por-vencer${query({ dias })}`)
 }
 
 export type EstadoConductor = 'Activo' | 'Inactivo'
@@ -52,25 +47,35 @@ export interface ConductorFiltro {
   tipoConductor?: TipoConductor
 }
 
-export const conductoresKey = ['conductores'] as const
-export const conductorDetalleKey = (id: string) => [...conductoresKey, 'detalle', id] as const
-
-export function listarConductores(filtro: ConductorFiltro) {
-  return api<Conductor[]>(`/conductores${query({ ...filtro })}`)
+/** GET /conductores — Admin, Despachador y Conductor (solo su perfil). */
+export function listarConductores(filtro: ConductorFiltro = {}): Promise<Conductor[]> {
+  return api<Conductor[]>(`/conductores${query({ estado: filtro.estado, tipoConductor: filtro.tipoConductor })}`)
 }
 
-export function obtenerConductor(id: string) {
+/** GET /conductores/{id} */
+export function obtenerConductor(id: string): Promise<Conductor> {
   return api<Conductor>(`/conductores/${encodeURIComponent(id)}`)
 }
 
-export function listarAsignacionesConductor(id: string) {
-  return api<Asignacion[]>(`/conductores/${encodeURIComponent(id)}/asignaciones`)
+/** POST /conductores — Admin y Despachador. */
+export function crearConductor(request: CrearConductorRequest): Promise<Conductor> {
+  return api<Conductor>('/conductores', { method: 'POST', body: request })
 }
 
-export function crearConductor(body: CrearConductorRequest) {
-  return api<Conductor>('/conductores', { method: 'POST', body })
+/** PUT /conductores/{id} — Admin y Despachador. */
+export function actualizarConductor(id: string, body: ActualizarConductorRequest): Promise<Conductor> {
+  return api<Conductor>(`/conductores/${encodeURIComponent(id)}`, { method: 'PUT', body })
 }
 
-export function actualizarConductor(id: string, body: ActualizarConductorRequest) {
-  return api<Conductor>(`/conductores/${id}`, { method: 'PUT', body })
+/** GET /conductores/{id}/asignaciones */
+export function listarAsignacionesConductor(id: string): Promise<AsignacionConductor[]> {
+  return api<AsignacionConductor[]>(`/conductores/${encodeURIComponent(id)}/asignaciones`)
 }
+
+/** GET /conductores/licencias-por-vencer?dias= — Admin y Despachador. */
+export function listarLicenciasPorVencer(dias = 30): Promise<LicenciaPorVencer[]> {
+  return api<LicenciaPorVencer[]>(`/conductores/licencias-por-vencer${query({ dias })}`)
+}
+
+export const conductoresKey = ['conductores'] as const
+export const conductorDetalleKey = (id: string) => [...conductoresKey, 'detalle', id] as const

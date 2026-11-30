@@ -63,7 +63,13 @@ public class SubastasController : ApiControllerBase {
         await _cierreService.AplicarEmpresaAsync(empresaId.Value);
         var subastas = await _repository.ListarPorEmpresaAsync(empresaId.Value, estado);
         var conteos = await _repository.ContarPujasPorSubastaAsync(subastas.Select(s => s.Id));
-        return Ok(subastas.Select(s => ToResponse(s, conteos.GetValueOrDefault(s.Id, 0))));
+        var respuestas = new List<SubastaResponseDto>();
+        foreach (var subasta in subastas)
+        {
+            respuestas.Add(ToResponse(subasta, conteos.GetValueOrDefault(subasta.Id, 0),
+                await _repository.ObtenerEnvioIdAsync(subasta.Id)));
+        }
+        return Ok(respuestas);
     }
 
     [HttpGet("abiertas")]
@@ -90,7 +96,7 @@ public class SubastasController : ApiControllerBase {
         if (subasta == null) return Problem(statusCode: 404, title: "Subasta no encontrada", detail: "La subasta no existe.");
         await _cierreService.AplicarAsync(subasta);
         var totalPujas = await _repository.ContarPujasAsync(subasta.Id);
-        return Ok(ToResponse(subasta, totalPujas));
+        return Ok(ToResponse(subasta, totalPujas, await _repository.ObtenerEnvioIdAsync(subasta.Id)));
     }
 
     [HttpPatch("{id:guid}/cancelar")]
@@ -110,7 +116,7 @@ public class SubastasController : ApiControllerBase {
         if (subasta.Estado != EstadoSubasta.Abierta) return Problem(statusCode: 409, title: "Transición inválida", detail: "Solo se puede cancelar una subasta Abierta.");
         await _repository.CancelarAsync(subasta);
         var totalPujas = await _repository.ContarPujasAsync(subasta.Id);
-        return Ok(ToResponse(subasta, totalPujas));
+        return Ok(ToResponse(subasta, totalPujas, await _repository.ObtenerEnvioIdAsync(subasta.Id)));
     }
 
     [HttpPost("{id:guid}/pujas")]
@@ -179,5 +185,5 @@ public class SubastasController : ApiControllerBase {
 
     private Guid? ObtenerEmpresaId() { var claim = User.FindFirst(ClaimNames.EmpresaId); return claim != null && Guid.TryParse(claim.Value, out var id) ? id : null; }
     private IActionResult TokenSinEmpresa() => Problem(statusCode: 401, title: "Token inválido", detail: "El token no tiene una empresa.");
-    private static SubastaResponseDto ToResponse(Subasta s, int totalPujas) => new() { Id = s.Id, TipoVehiculoId = s.TipoVehiculoId, TipoVehiculo = s.TipoVehiculo?.Nombre ?? string.Empty, OrigenDireccionId = s.OrigenDireccionId, DestinoDireccionId = s.DestinoDireccionId, Descripcion = s.Descripcion, PesoKg = s.PesoKg, VolumenM3 = s.VolumenM3, PrecioMaximo = s.PrecioMaximo, MonedaCodigo = s.MonedaCodigo, FechaCierre = s.FechaCierre, Estado = s.Estado, TotalPujas = totalPujas, EnvioId = null };
+    private static SubastaResponseDto ToResponse(Subasta s, int totalPujas, Guid? envioId = null) => new() { Id = s.Id, TipoVehiculoId = s.TipoVehiculoId, TipoVehiculo = s.TipoVehiculo?.Nombre ?? string.Empty, OrigenDireccionId = s.OrigenDireccionId, DestinoDireccionId = s.DestinoDireccionId, Descripcion = s.Descripcion, PesoKg = s.PesoKg, VolumenM3 = s.VolumenM3, PrecioMaximo = s.PrecioMaximo, MonedaCodigo = s.MonedaCodigo, FechaCierre = s.FechaCierre, Estado = s.Estado, TotalPujas = totalPujas, EnvioId = envioId };
 }

@@ -194,6 +194,11 @@ public class SubastaRepository : ISubastaRepository {
             .FirstOrDefaultAsync(s => s.Id == id && s.EmpresaId == empresaId);
 
     public Task<Empresa?> GetEmpresaAsync(Guid empresaId) => _context.Empresas.FirstOrDefaultAsync(e => e.Id == empresaId);
+    public Task<Guid?> ObtenerEnvioIdAsync(Guid subastaId) =>
+        _context.Envios.IgnoreQueryFilters()
+            .Where(e => e.SubastaId == subastaId)
+            .Select(e => (Guid?)e.Id)
+            .FirstOrDefaultAsync();
 
     public async Task<Guid> AdjudicarAsync(Subasta subasta, Puja ganadora, List<Puja> pujas, Guid empresaGanadora, string clienteNombre)
     {

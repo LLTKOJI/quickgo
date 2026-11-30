@@ -32,7 +32,7 @@ export function DashboardPage() {
         description={description}
         actions={
           esCliente ? (
-            <ButtonLink to="/subastas" variant="primary">
+            <ButtonLink to="/subastas/nueva" variant="primary">
               <Plus aria-hidden className="size-5" /> Publicar carga
             </ButtonLink>
           ) : (

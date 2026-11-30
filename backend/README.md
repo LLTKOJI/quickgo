@@ -151,6 +151,15 @@ Reglas clave: solo se edita un envio `Pendiente`; asignar requiere vehiculo/cond
 
 El cierre automatico **no usa temporizador**: al consultar/listar subastas abiertas, `SubastaCierreService` pasa a `Vencida` las que ya superaron `fechaCierre` y marca sus pujas activas como `Perdedora`. La adjudicacion es transaccional: crea/reusa cliente y copia direcciones en la empresa ganadora, crea el envio `Pendiente`, marca la puja ganadora/perdedoras y la subasta como `Adjudicada`.
 
+### Contactos de empresa
+
+| Metodo y ruta | Roles |
+|---|---|
+| `GET /contactos?activo=` | Admin o Contratante de empresa cliente |
+| `POST /contactos`, `PUT /contactos/{id}`, `PATCH /contactos/{id}/desactivar` | Admin o Contratante de empresa cliente |
+
+Los contactos pertenecen a la empresa del token. Los registros de otras empresas no son visibles ni editables.
+
 ### Salud
 
 `GET /health` (publico) -> `200 {"status":"Healthy"}` si hay conexion con la base.

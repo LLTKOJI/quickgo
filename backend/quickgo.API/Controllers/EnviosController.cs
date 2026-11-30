@@ -38,7 +38,7 @@ public class EnviosController : ApiControllerBase
     { var v = await ValidarAsync(_crear, request); if (v != null) return v; return Creado(await _service.CrearAsync(request, ct), r => $"/api/envios/{r.Id}"); }
 
     [HttpGet]
-    [Authorize(Roles = Roles.AdminDespachadorConductor)]
+    [Authorize(Roles = Roles.AdminDespachadorConductorContratante)]
     [EndpointSummary("Listar envios")]
     [EndpointDescription("Roles: Admin, Despachador, Conductor. El conductor solo ve envios donde es el conductor asignado. Filtros opcionales por estado, fechas y cliente.")]
     [ProducesResponseType(typeof(IEnumerable<EnvioResponse>), StatusCodes.Status200OK)]
@@ -48,7 +48,7 @@ public class EnviosController : ApiControllerBase
         => Responder(await _service.ListarAsync(filtro, ct));
 
     [HttpGet("{id:guid}")]
-    [Authorize(Roles = Roles.AdminDespachadorConductor)]
+    [Authorize(Roles = Roles.AdminDespachadorConductorContratante)]
     [EndpointSummary("Obtener envio por id")]
     [EndpointDescription("Roles: Admin, Despachador, Conductor. El conductor solo puede ver sus envios. Si es de otra empresa o no autorizado responde 404.")]
     [ProducesResponseType(typeof(EnvioResponse), StatusCodes.Status200OK)]
@@ -158,7 +158,7 @@ public class EnviosController : ApiControllerBase
     { var v = await ValidarAsync(_seguimiento, request); if (v != null) return v; return Creado(await _service.RegistrarSeguimientoAsync(id, request, ct), r => $"/api/envios/{id}/seguimiento/{r.Id}"); }
 
     [HttpGet("{id:guid}/seguimiento")]
-    [Authorize(Roles = Roles.AdminDespachadorConductor)]
+    [Authorize(Roles = Roles.AdminDespachadorConductorContratante)]
     [EndpointSummary("Listar seguimiento del envio")]
     [EndpointDescription("Roles: Admin, Despachador, Conductor. Devuelve el historial de puntos de seguimiento del envio.")]
     [ProducesResponseType(typeof(IEnumerable<SeguimientoResponse>), StatusCodes.Status200OK)]
@@ -169,7 +169,7 @@ public class EnviosController : ApiControllerBase
         => Responder(await _service.ListarSeguimientoAsync(id, ct));
 
     [HttpGet("{id:guid}/seguimiento/ultimo")]
-    [Authorize(Roles = Roles.AdminDespachadorConductor)]
+    [Authorize(Roles = Roles.AdminDespachadorConductorContratante)]
     [EndpointSummary("Obtener ultimo seguimiento")]
     [EndpointDescription("Roles: Admin, Despachador, Conductor. Devuelve el ultimo punto de seguimiento registrado para el envio.")]
     [ProducesResponseType(typeof(SeguimientoResponse), StatusCodes.Status200OK)]

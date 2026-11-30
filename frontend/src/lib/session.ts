@@ -5,7 +5,12 @@ const STORAGE_KEY = 'quickgo.session'
 export type Session = LoginResponse
 
 export function saveSession(session: Session): void {
-  localStorage.setItem(STORAGE_KEY, JSON.stringify(session))
+  const tipoEmpresa =
+    String(session.tipoEmpresa).toLowerCase() === 'contratante'
+      ? 'Contratante'
+      : 'Transportista'
+
+  localStorage.setItem(STORAGE_KEY, JSON.stringify({ ...session, tipoEmpresa }))
 }
 
 export function clearSession(): void {
@@ -23,7 +28,13 @@ export function getSession(): Session | null {
       clearSession()
       return null
     }
-    return session
+    return {
+      ...session,
+      tipoEmpresa:
+        String(session.tipoEmpresa).toLowerCase() === 'contratante'
+          ? 'Contratante'
+          : 'Transportista',
+    }
   } catch {
     clearSession()
     return null

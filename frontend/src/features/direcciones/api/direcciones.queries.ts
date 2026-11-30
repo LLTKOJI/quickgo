@@ -1,27 +1,62 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
-import type { DireccionOpcion } from '@/features/subastas/types'
-import { api, query } from '@/lib/api'
+import type { DireccionRequest } from '../types'
+import {
+  actualizarDireccion,
+  crearDireccion,
+  listarCiudades,
+  listarDepartamentos,
+  listarDirecciones,
+  listarPaises,
+} from './direcciones.api'
 
-export type Direccion = DireccionOpcion
-export type DireccionRequest = Omit<Direccion, 'id' | 'ciudadNombre'>
+export const direccionesKeys = {
+  all: ['direcciones'] as const,
+  lista: ['direcciones'] as const,
+  paises: ['catalogos', 'paises'] as const,
+  departamentos: (paisId: string) => ['catalogos', 'departamentos', paisId] as const,
+  ciudades: (departamentoId: string) => ['catalogos', 'ciudades', departamentoId] as const,
+}
 
-// Comparte la lista completa con el formulario de subastas.
-const direccionesKey = ['direcciones'] as const
+export function useDirecciones() {
+  return useQuery({ queryKey: direccionesKeys.lista, queryFn: listarDirecciones })
+}
 
-export function useDirecciones(clienteId = '') {
+export function usePaises() {
+  return useQuery({ queryKey: direccionesKeys.paises, queryFn: listarPaises, staleTime: 10 * 60_000 })
+}
+
+export function useDepartamentos(paisId: string) {
   return useQuery({
-    queryKey: clienteId ? [...direccionesKey, { clienteId }] : direccionesKey,
-    queryFn: ({ signal }) => api<Direccion[]>(`/direcciones${query({ clienteId })}`, { signal }),
+    queryKey: direccionesKeys.departamentos(paisId),
+    queryFn: () => listarDepartamentos(paisId),
+    enabled: Boolean(paisId),
+    staleTime: 10 * 60_000,
   })
 }
 
-export function useGuardarDireccion(id?: string) {
-  const queryClient = useQueryClient()
+export function useCiudades(departamentoId: string) {
+  return useQuery({
+    queryKey: direccionesKeys.ciudades(departamentoId),
+    queryFn: () => listarCiudades(departamentoId),
+    enabled: Boolean(departamentoId),
+    staleTime: 10 * 60_000,
+  })
+}
+
+function useInvalidarDirecciones() {
+  const client = useQueryClient()
+  return () => client.invalidateQueries({ queryKey: direccionesKeys.all })
+}
+
+export function useCrearDireccion() {
+  const invalidar = useInvalidarDirecciones()
+  return useMutation({ mutationFn: crearDireccion, onSuccess: invalidar })
+}
+
+export function useActualizarDireccion() {
+  const invalidar = useInvalidarDirecciones()
   return useMutation({
-    mutationFn: (body: DireccionRequest) =>
-      id
-        ? api<Direccion>(`/direcciones/${id}`, { method: 'PUT', body })
-        : api<Direccion>('/direcciones', { method: 'POST', body }),
-    onSuccess: () => queryClient.invalidateQueries({ queryKey: direccionesKey }),
+    mutationFn: ({ id, request }: { id: string; request: DireccionRequest }) => actualizarDireccion(id, request),
+    onSuccess: invalidar,
   })
 }
