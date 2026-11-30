@@ -64,6 +64,10 @@ export function PublicarSubastaPage() {
   const precio = parseMonto(valores.precioMaximo)
   const excedeCapacidad = tipo != null && Number.isFinite(peso) && peso > tipo.capacidadKg
   const sinDirecciones = direcciones.isSuccess && direcciones.data.length < 2
+  const catalogosDisponibles =
+    tipos.isSuccess && tipos.data.length > 0 &&
+    monedas.isSuccess && monedas.data.length > 0 &&
+    direcciones.isSuccess && direcciones.data.length >= 2
 
   const onSubmit = handleSubmit(async (values) => {
     setErrorServidor(null)
@@ -73,7 +77,10 @@ export function PublicarSubastaPage() {
     } catch (error) {
       if (error instanceof ApiError) {
         for (const [field, messages] of Object.entries(error.fieldErrors)) {
-          if (CAMPOS.has(field)) setError(field as keyof CrearSubastaFormValues, { message: messages[0] })
+          const nombreCampo = field.charAt(0).toLowerCase() + field.slice(1)
+          if (CAMPOS.has(nombreCampo)) {
+            setError(nombreCampo as keyof CrearSubastaFormValues, { message: messages[0] })
+          }
         }
       }
       setErrorServidor(extraerMensajeError(error))
@@ -140,7 +147,7 @@ export function PublicarSubastaPage() {
               <SelectField
                 label="Vehículo requerido"
                 placeholder={tipos.isPending ? 'Cargando tipos…' : 'Selecciona un tipo de vehículo'}
-                disabled={tipos.isPending}
+                disabled={tipos.isPending || tipos.isError || tipos.data?.length === 0}
                 error={errors.tipoVehiculoId?.message}
                 hint={tipo ? `Capacidad hasta ${formatWeight(tipo.capacidadKg)} · ${tipo.volumenMaxM3} m³` : undefined}
                 {...register('tipoVehiculoId')}
@@ -157,7 +164,17 @@ export function PublicarSubastaPage() {
                   Revisa el tipo de vehículo.
                 </Alert>
               )}
-              {tipos.isError && <Alert tone="error">{extraerMensajeError(tipos.error)}</Alert>}
+              {tipos.isError && (
+                <Alert tone="error" title="No pudimos cargar los vehículos">
+                  {extraerMensajeError(tipos.error)}
+                  <div className="mt-3">
+                    <Button variant="secondary" onClick={() => void tipos.refetch()}>Reintentar</Button>
+                  </div>
+                </Alert>
+              )}
+              {tipos.isSuccess && tipos.data.length === 0 && (
+                <Alert tone="info">No hay tipos de vehículo disponibles para publicar la carga.</Alert>
+              )}
             </div>
           </Card>
 
@@ -201,7 +218,14 @@ export function PublicarSubastaPage() {
                   ))}
                 </SelectField>
               </div>
-              {direcciones.isError && <Alert tone="error">{extraerMensajeError(direcciones.error)}</Alert>}
+              {direcciones.isError && (
+                <Alert tone="error" title="No pudimos cargar las direcciones">
+                  {extraerMensajeError(direcciones.error)}
+                  <div className="mt-3">
+                    <Button variant="secondary" onClick={() => void direcciones.refetch()}>Reintentar</Button>
+                  </div>
+                </Alert>
+              )}
             </div>
           </Card>
 
@@ -221,17 +245,28 @@ export function PublicarSubastaPage() {
                 <SelectField
                   label="Moneda"
                   mono
-                  disabled={monedas.isPending}
+                  disabled={monedas.isPending || monedas.isError || monedas.data?.length === 0}
                   error={errors.monedaCodigo?.message}
                   {...register('monedaCodigo')}
                 >
-                  {(monedas.data ?? [{ codigo: 'HNL', nombre: 'Lempira', simbolo: 'L' }]).map((m) => (
+                  {(monedas.data ?? []).map((m) => (
                     <option key={m.codigo} value={m.codigo}>
                       {m.codigo} · {m.nombre}
                     </option>
                   ))}
                 </SelectField>
               </div>
+              {monedas.isError && (
+                <Alert tone="error" title="No pudimos cargar las monedas">
+                  {extraerMensajeError(monedas.error)}
+                  <div className="mt-3">
+                    <Button variant="secondary" onClick={() => void monedas.refetch()}>Reintentar</Button>
+                  </div>
+                </Alert>
+              )}
+              {monedas.isSuccess && monedas.data.length === 0 && (
+                <Alert tone="info">No hay monedas disponibles para publicar la carga.</Alert>
+              )}
               <TextField
                 label="Cierre de la subasta"
                 type="datetime-local"
@@ -268,7 +303,7 @@ export function PublicarSubastaPage() {
             type="submit"
             fullWidth
             loading={isSubmitting}
-            disabled={sinDirecciones}
+            disabled={!catalogosDisponibles}
             leadingIcon={<Gavel aria-hidden className="size-5" />}
           >
             Publicar carga

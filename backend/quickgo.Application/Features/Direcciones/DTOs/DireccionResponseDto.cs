@@ -4,6 +4,7 @@ public class DireccionResponseDto {
     public Guid Id { get; set; }
     public Guid? ClienteId { get; set; }
     public Guid CiudadId { get; set; }
+    public Guid DepartamentoId { get; set; }
     public string CiudadNombre { get; set; } = string.Empty;
     public string CallePrincipal { get; set; } = string.Empty;
     public string? NumeroExterior { get; set; }

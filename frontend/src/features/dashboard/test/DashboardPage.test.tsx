@@ -74,7 +74,7 @@ describe('DashboardPage', () => {
 
     expect(await screen.findByText('Granos básicos')).toBeInTheDocument()
     expect(screen.getByText('L 38,000.00')).toBeInTheDocument()
-    expect(screen.getByRole('link', { name: /publicar carga/i })).toBeInTheDocument()
+    expect(screen.getByRole('link', { name: /publicar carga/i })).toHaveAttribute('href', '/subastas/nueva')
     expect(fetchMock.mock.calls.every(([url]) => url === '/api/subastas/mias')).toBe(true)
   })
 })

@@ -1,7 +1,7 @@
 import { Link, useNavigate } from 'react-router'
 import { queryClient } from '@/app/queryClient'
 import { login } from '@/features/login/api/login.api'
-import { saveSession } from '@/lib/session'
+import { clearSession, saveSession } from '@/lib/session'
 import { RegistroForm } from './RegistroForm'
 
 export function RegistroPage() {
@@ -27,6 +27,7 @@ export function RegistroPage() {
           // La empresa ya existe: se inicia sesión con la cuenta Admin recién creada.
           try {
             queryClient.clear()
+            clearSession()
             saveSession(await login({ email: values.email, password: values.password }))
             navigate('/panel', { replace: true })
           } catch {

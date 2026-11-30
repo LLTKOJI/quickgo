@@ -19,11 +19,13 @@ export function RequireRole({
   children,
 }: {
   roles: readonly Rol[]
-  tipoEmpresa?: TipoEmpresa
+  tipoEmpresa?: TipoEmpresa | readonly TipoEmpresa[]
   children: ReactNode
 }) {
   const session = getSession()
   if (!session) return <Navigate to="/login" replace />
-  const permitido = hasRole(session.rol, roles) && (!tipoEmpresa || session.tipoEmpresa === tipoEmpresa)
+  const empresaPermitida = !tipoEmpresa ||
+    (Array.isArray(tipoEmpresa) ? tipoEmpresa.includes(session.tipoEmpresa) : session.tipoEmpresa === tipoEmpresa)
+  const permitido = hasRole(session.rol, roles) && empresaPermitida
   return permitido ? children : <Navigate to="/panel" replace />
 }

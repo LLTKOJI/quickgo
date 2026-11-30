@@ -85,4 +85,9 @@ public class EmpresaService {
 
         return Resultado<EmpresaResponse>.Ok(empresa.ToResponse());
     }
+
+    public async Task<EmpresaResponse?> ObtenerPorIdAsync(Guid id) {
+        var empresa = await _empresas.GetByIdAsync(id);
+        return empresa?.ToResponse();
+    }
 }

@@ -16,6 +16,8 @@ public interface IEnvioRepository
     Task<Envio> AddAsync(Envio envio, CancellationToken ct = default);
     Task<Envio?> GetByIdAsync(Guid empresaId, Guid envioId, CancellationToken ct = default);
     Task<List<Envio>> ListarAsync(Guid empresaId, EstadoEnvio? estado, DateOnly? desde, DateOnly? hasta, Guid? conductorId, CancellationToken ct = default);
+    Task<Envio?> GetByIdParaContratanteAsync(Guid empresaContratanteId, Guid envioId, CancellationToken ct = default);
+    Task<List<Envio>> ListarParaContratanteAsync(Guid empresaContratanteId, EstadoEnvio? estado, DateOnly? desde, DateOnly? hasta, CancellationToken ct = default);
     Task UpdateAsync(Envio envio, CancellationToken ct = default);
 
     Task<Cotizacion> AddCotizacionAsync(Cotizacion cotizacion, CancellationToken ct = default);

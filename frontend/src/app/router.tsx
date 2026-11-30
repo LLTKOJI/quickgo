@@ -2,6 +2,9 @@ import { createBrowserRouter, Navigate } from 'react-router'
 import { DashboardPage } from '@/features/dashboard'
 import { ConductorDetallePage, ConductorNuevoPage, ConductoresPage } from '@/features/conductores'
 import { UsuariosPage } from '@/features/usuarios'
+import { ContactosPage } from '@/features/contactos'
+import { DireccionesPage } from '@/features/direcciones'
+import { MiEmpresaPage } from '@/features/mi-empresa'
 import { LoginPage } from '@/features/login'
 import { RegistroPage } from '@/features/registro'
 import { PublicarSubastaPage, PujarPage, SubastaDetallePage, SubastasPage } from '@/features/subastas'
@@ -18,12 +21,12 @@ import EnvioDetalle from '@/features/envios/components/EnvioDetalle'
 import EnvioNuevo from '@/features/envios/components/EnvioNuevo'
 
 // Módulos con pantalla propia; el resto del menú usa PlaceholderPage hasta construirse.
-const CONSTRUIDOS = new Set(['/panel', '/subastas', '/vehiculos', '/envios', '/conductores', '/usuarios'])
+const CONSTRUIDOS = new Set(['/panel', '/subastas', '/vehiculos', '/envios', '/conductores', '/usuarios', '/contactos', '/direcciones', '/mi-empresa'])
 
 const moduleRoutes = NAV_ITEMS.filter((item) => !CONSTRUIDOS.has(item.path)).map((item) => ({
   path: item.path,
   element: (
-    <RequireRole roles={item.roles}>
+    <RequireRole roles={item.roles} tipoEmpresa={item.tipoEmpresa}>
       <PlaceholderPage item={item} />
     </RequireRole>
   ),
@@ -98,7 +101,7 @@ const enviosRoutes = [
   {
     path: '/envios',
     element: (
-      <RequireRole roles={['Admin', 'Despachador', 'Conductor']}>
+      <RequireRole roles={['Admin', 'Despachador', 'Conductor', 'Contratante']}>
         <EnviosLista />
       </RequireRole>
     ),
@@ -107,7 +110,7 @@ const enviosRoutes = [
   {
     path: '/envios/nuevo',
     element: (
-      <RequireRole roles={['Admin', 'Despachador']}> {/* Solo Admin y Despachador pueden crear */}
+      <RequireRole roles={['Admin', 'Despachador']} tipoEmpresa="Transportista">
         <EnvioNuevo />
       </RequireRole>
     ),
@@ -115,7 +118,7 @@ const enviosRoutes = [
   {
     path: '/envios/:id',
     element: (
-      <RequireRole roles={['Admin', 'Despachador', 'Conductor']}>
+      <RequireRole roles={['Admin', 'Despachador', 'Conductor', 'Contratante']}>
         <EnvioDetalle />
       </RequireRole>
     ),
@@ -179,6 +182,30 @@ export const router = createBrowserRouter([
         element: (
           <RequireRole roles={['Admin']}>
             <UsuariosPage />
+          </RequireRole>
+        ),
+      },
+      {
+        path: '/contactos',
+        element: (
+          <RequireRole roles={['Admin', 'Contratante']} tipoEmpresa="Contratante">
+            <ContactosPage />
+          </RequireRole>
+        ),
+      },
+      {
+        path: '/direcciones',
+        element: (
+          <RequireRole roles={['Admin', 'Despachador', 'Contratante']}>
+            <DireccionesPage />
+          </RequireRole>
+        ),
+      },
+      {
+        path: '/mi-empresa',
+        element: (
+          <RequireRole roles={['Admin']} tipoEmpresa="Contratante">
+            <MiEmpresaPage />
           </RequireRole>
         ),
       },

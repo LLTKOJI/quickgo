@@ -172,6 +172,51 @@ namespace quickgo.Infrastructure.Data.Migrations
                     b.ToTable("conductores", (string)null);
                 });
 
+            modelBuilder.Entity("quickgo.Domain.entities.Contacto", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .HasColumnType("uuid")
+                        .HasColumnName("id");
+
+                    b.Property<bool>("Activo")
+                        .HasColumnType("boolean")
+                        .HasColumnName("activo");
+
+                    b.Property<string>("Cargo")
+                        .HasMaxLength(80)
+                        .HasColumnType("character varying(80)")
+                        .HasColumnName("cargo");
+
+                    b.Property<string>("Email")
+                        .IsRequired()
+                        .HasMaxLength(150)
+                        .HasColumnType("character varying(150)")
+                        .HasColumnName("email");
+
+                    b.Property<Guid>("EmpresaId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("empresa_id");
+
+                    b.Property<string>("NombreCompleto")
+                        .IsRequired()
+                        .HasMaxLength(120)
+                        .HasColumnType("character varying(120)")
+                        .HasColumnName("nombre_completo");
+
+                    b.Property<string>("Telefono")
+                        .IsRequired()
+                        .HasMaxLength(30)
+                        .HasColumnType("character varying(30)")
+                        .HasColumnName("telefono");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("EmpresaId", "NombreCompleto")
+                        .HasDatabaseName("ix_contactos_empresa_nombre");
+
+                    b.ToTable("contactos", (string)null);
+                });
+
             modelBuilder.Entity("quickgo.Domain.entities.Cotizacion", b =>
                 {
                     b.Property<Guid>("Id")
@@ -1059,6 +1104,15 @@ namespace quickgo.Infrastructure.Data.Migrations
                     b.Navigation("Empresa");
 
                     b.Navigation("Usuario");
+                });
+
+            modelBuilder.Entity("quickgo.Domain.entities.Contacto", b =>
+                {
+                    b.HasOne("quickgo.Domain.entities.Empresa", null)
+                        .WithMany()
+                        .HasForeignKey("EmpresaId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
                 });
 
             modelBuilder.Entity("quickgo.Domain.entities.Cotizacion", b =>

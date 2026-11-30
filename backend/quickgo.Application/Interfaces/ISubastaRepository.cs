@@ -31,5 +31,6 @@ public interface ISubastaRepository {
     Task SaveChangesAsync();
     Task<Subasta?> GetByIdConDetalleAsync(Guid empresaId, Guid id);
     Task<Empresa?> GetEmpresaAsync(Guid empresaId);
+    Task<Guid?> ObtenerEnvioIdAsync(Guid subastaId);
     Task<Guid> AdjudicarAsync(Subasta subasta, Puja ganadora, List<Puja> pujas, Guid empresaGanadora, string clienteNombre);
 }

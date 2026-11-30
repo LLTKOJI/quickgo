@@ -47,6 +47,12 @@ public class EnvioRepository : IEnvioRepository
     public Task<Envio?> GetByIdAsync(Guid empresaId, Guid envioId, CancellationToken ct = default) =>
         _context.Envios.FirstOrDefaultAsync(e => e.Id == envioId && e.EmpresaId == empresaId, ct);
 
+    public Task<Envio?> GetByIdParaContratanteAsync(Guid empresaContratanteId, Guid envioId, CancellationToken ct = default) =>
+        _context.Envios.IgnoreQueryFilters()
+            .FirstOrDefaultAsync(e => e.Id == envioId &&
+                e.SubastaId.HasValue &&
+                _context.Subastas.Any(s => s.Id == e.SubastaId.Value && s.EmpresaId == empresaContratanteId), ct);
+
     public async Task<List<Envio>> ListarAsync(Guid empresaId, EstadoEnvio? estado, DateOnly? desde, DateOnly? hasta, Guid? conductorId, CancellationToken ct = default)
     {
         var q = _context.Envios.AsNoTracking().Where(e => e.EmpresaId == empresaId);
@@ -62,6 +68,25 @@ public class EnvioRepository : IEnvioRepository
             q = q.Where(e => e.FechaProgramada <= h);
         }
         if (conductorId.HasValue) q = q.Where(e => e.ConductorId == conductorId.Value);
+        return await q.OrderBy(e => e.FechaProgramada).ToListAsync(ct);
+    }
+
+    public async Task<List<Envio>> ListarParaContratanteAsync(Guid empresaContratanteId, EstadoEnvio? estado, DateOnly? desde, DateOnly? hasta, CancellationToken ct = default)
+    {
+        var q = _context.Envios.IgnoreQueryFilters()
+            .Where(e => e.SubastaId.HasValue &&
+                _context.Subastas.Any(s => s.Id == e.SubastaId.Value && s.EmpresaId == empresaContratanteId));
+        if (estado.HasValue) q = q.Where(e => e.Estado == estado.Value);
+        if (desde.HasValue)
+        {
+            var d = new DateTimeOffset(desde.Value.ToDateTime(TimeOnly.MinValue), TimeSpan.Zero);
+            q = q.Where(e => e.FechaProgramada >= d);
+        }
+        if (hasta.HasValue)
+        {
+            var h = new DateTimeOffset(hasta.Value.ToDateTime(TimeOnly.MaxValue), TimeSpan.Zero);
+            q = q.Where(e => e.FechaProgramada <= h);
+        }
         return await q.OrderBy(e => e.FechaProgramada).ToListAsync(ct);
     }
 
