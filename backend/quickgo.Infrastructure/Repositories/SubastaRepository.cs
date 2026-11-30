@@ -1,4 +1,5 @@
 using Microsoft.EntityFrameworkCore;
+using quickgo.Application.Features.Subastas.DTOs;
 using quickgo.Application.Interfaces;
 using quickgo.Domain.entities;
 using quickgo.Domain.Enums;
@@ -131,12 +132,11 @@ public class SubastaRepository : ISubastaRepository {
             .ToDictionaryAsync(x => x.SubastaId, x => x.Monto);
     }
 
-    public async Task<HashSet<Guid>> ObtenerSubastasPujadasPorEmpresaAsync(Guid empresaId, IEnumerable<Guid> subastaIds) {
+    public Task<Dictionary<Guid, EstadoPuja>> ObtenerEstadosPujasPorEmpresaAsync(Guid empresaId, IEnumerable<Guid> subastaIds) {
         var ids = subastaIds.ToList();
-        var pujadas = await _context.Pujas.IgnoreQueryFilters()
-            .Where(p => p.EmpresaId == empresaId && ids.Contains(p.SubastaId) && p.Estado != EstadoPuja.Retirada)
-            .Select(p => p.SubastaId).Distinct().ToListAsync();
-        return pujadas.ToHashSet();
+        return _context.Pujas.IgnoreQueryFilters()
+            .Where(p => p.EmpresaId == empresaId && ids.Contains(p.SubastaId))
+            .ToDictionaryAsync(p => p.SubastaId, p => p.Estado);
     }
 
     public Task<Subasta?> GetAbiertaByIdAsync(Guid id) =>
@@ -159,6 +159,32 @@ public class SubastaRepository : ISubastaRepository {
     public Task<List<Puja>> ListarPujasSubastaAsync(Guid subastaId) =>
         _context.Pujas.IgnoreQueryFilters().Include(p => p.Empresa)
             .Where(p => p.SubastaId == subastaId).OrderBy(p => p.Monto).ToListAsync();
+
+    public async Task<List<PujaDetalleResponse>> ListarDetallesPujasAsync(Guid empresaPropietariaId, Guid subastaId) {
+        // La identidad se toma solo del conductor de la empresa que emitió cada puja.
+        var conductores = from c in _context.Conductores.IgnoreQueryFilters()
+                         join u in _context.Usuarios.IgnoreQueryFilters()
+                             on new { c.Id, c.EmpresaId } equals new { u.Id, u.EmpresaId }
+                         select new { c.Id, c.EmpresaId, u.PrimerNombre, u.SegundoNombre, u.PrimerApellido, u.SegundoApellido };
+
+        var filas = await (from p in _context.Pujas.IgnoreQueryFilters().AsNoTracking()
+                           where p.SubastaId == subastaId && p.Subasta!.EmpresaId == empresaPropietariaId
+                           join c in conductores
+                               on new { Id = p.ConductorId, p.EmpresaId } equals new { c.Id, c.EmpresaId } into coincidencias
+                           from c in coincidencias.DefaultIfEmpty()
+                           orderby p.Monto
+                           select new { Puja = p, EmpresaNombre = p.Empresa!.NombreComercial,
+                               c!.PrimerNombre, c.SegundoNombre, c.PrimerApellido, c.SegundoApellido })
+            .ToListAsync();
+
+        return filas.Select(f => new PujaDetalleResponse {
+            Id = f.Puja.Id, SubastaId = f.Puja.SubastaId, EmpresaId = f.Puja.EmpresaId,
+            EmpresaNombre = f.EmpresaNombre, ConductorId = f.Puja.ConductorId,
+            ConductorNombre = string.Join(' ', new[] { f.PrimerNombre, f.SegundoNombre, f.PrimerApellido, f.SegundoApellido }
+                .Where(nombre => !string.IsNullOrWhiteSpace(nombre))), Monto = f.Puja.Monto,
+            Mensaje = f.Puja.Mensaje, Estado = f.Puja.Estado
+        }).ToList();
+    }
 
     public Task SaveChangesAsync() => _context.SaveChangesAsync();
 

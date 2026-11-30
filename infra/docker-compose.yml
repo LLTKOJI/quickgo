@@ -1,18 +1,35 @@
-name: quickgo
 # infra/docker-compose.yml
 services:
+  quickgo-api:
+    build:
+      context: ../backend
+    environment:
+      ASPNETCORE_ENVIRONMENT: Development
+      MigrarAlIniciar: "${QUICKGO_MIGRAR_AL_INICIAR}"
+      Jwt__Key: "${Jwt__Key}"
+      Jwt__EncryptionKey: "${Jwt__EncryptionKey}"
+      ConnectionStrings__PostgresConnection: "Host=quickgo-postgres;Port=5432;Database=${POSTGRES_DB};Username=${POSTGRES_USER};Password=${POSTGRES_PASSWORD}"
+    depends_on:
+      quickgo-postgres:
+        condition: service_healthy
+    ports:
+      - "127.0.0.1:5010:8080"
+    healthcheck:
+      test: ["CMD", "wget", "-q", "-O", "/dev/null", "http://127.0.0.1:8080/health"]
+      interval: 5s
+      timeout: 3s
+      retries: 12
+      start_period: 10s
+
   quickgo-postgres:
     image: postgres:16-alpine
     container_name: postgres-quickgo
-    env_file:
-      - path: .env # Opcional: sobreescribe usuario/password/db
-        required: false
     environment:
-      POSTGRES_USER: ${POSTGRES_USER:-quickgo}
-      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-quickgo_dev}
-      POSTGRES_DB: ${POSTGRES_DB:-quickgo}
+      POSTGRES_USER: "${POSTGRES_USER}"
+      POSTGRES_PASSWORD: "${POSTGRES_PASSWORD}"
+      POSTGRES_DB: "${POSTGRES_DB}"
     ports:
-      - "5433:5432"
+      - "127.0.0.1:5433:5432"
     volumes:
       - postgres_data:/var/lib/postgresql/data
     healthcheck:

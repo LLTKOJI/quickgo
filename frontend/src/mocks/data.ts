@@ -1,8 +1,8 @@
 import type { EnvioDetalle } from '@/features/envios/types'
-import type { LoginResponse } from '@/features/login/types'
+import type { Conductor } from '@/features/conductores/api/conductores.api'
 import type { Rol, Usuario } from '@/features/usuarios/types'
+import type { LoginResponse } from '@/features/login/types'
 import type {
-  ConductorOpcion,
   DireccionOpcion,
   MonedaOpcion,
   PujaDetalle,
@@ -77,13 +77,13 @@ export const usuariosDemo: Array<Usuario & { tipoEmpresa: string }> = [
   },
 ]
 
-const dir = (id: string, texto: string) => ({ id, texto, lat: 0, lng: 0 })
-const SPS = dir('d-sps', 'San Pedro Sula')
-const TGU = dir('d-tgu', 'Tegucigalpa')
-const LCE = dir('d-lce', 'La Ceiba')
-const CHO = dir('d-cho', 'Choluteca')
-const PCO = dir('d-pco', 'Puerto Cortés')
-const CMY = dir('d-cmy', 'Comayagua')
+const dir = (id: string, texto: string, lat: number, lng: number) => ({ id, texto, lat, lng })
+const SPS = dir('d-sps', 'San Pedro Sula', 15.50, -88.03)
+const TGU = dir('d-tgu', 'Tegucigalpa', 14.10, -87.21)
+const LCE = dir('d-lce', 'La Ceiba', 15.78, -86.79)
+const CHO = dir('d-cho', 'Choluteca', 13.30, -87.19)
+const PCO = dir('d-pco', 'Puerto Cortés', 15.83, -87.94)
+const CMY = dir('d-cmy', 'Comayagua', 14.45, -87.64)
 
 function envio(
   id: string,
@@ -104,7 +104,7 @@ function envio(
     origenDireccionId: origen.id,
     destinoDireccionId: destino.id,
     vehiculoId: vehiculoPlaca ? `v-${vehiculoPlaca}` : null,
-    conductorId: conductorNombre ? `k-${conductorNombre}` : null,
+    conductorId: conductorNombre === 'M. Castillo' ? 'k-mc' : conductorNombre ? `k-${conductorNombre}` : null,
     tipoServicio: 'Carga',
     estado,
     pesoKg: 22000,
@@ -231,8 +231,8 @@ const direccion = (base: typeof SPS, callePrincipal: string, coloniaSector: stri
   numeroExterior: null,
   coloniaSector,
   referencia: null,
-  lat: 0,
-  lng: 0,
+  lat: base.lat,
+  lng: base.lng,
 })
 
 /** Direcciones de la empresa cliente (Agro Insumos). */
@@ -262,21 +262,27 @@ export const clientes = [
   },
 ]
 
-export const conductores: ConductorOpcion[] = [
-  ['k-mc', 'Marco Antonio Castillo', 'Interno'],
-  ['k-jm', 'José Mejía', 'Interno'],
-  ['k-kr', 'Karla Rivera', 'Interno'],
-  ['k-rd', 'Rubén Díaz', 'Externo'],
-].map(([id, nombreCompleto, tipoConductor]) => ({
+const conductoresDemo: [string, string, string | null, string, Conductor['tipoConductor']][] = [
+  ['k-mc', 'Marco', 'Antonio', 'Castillo', 'Interno'],
+  ['k-jm', 'José', null, 'Mejía', 'Interno'],
+  ['k-kr', 'Karla', null, 'Rivera', 'Interno'],
+  ['k-rd', 'Rubén', null, 'Díaz', 'Externo'],
+]
+
+export const conductores: Conductor[] = conductoresDemo.map(([id, primerNombre, segundoNombre, primerApellido, tipoConductor], index) => ({
   id,
-  nombreCompleto,
+  primerNombre,
+  segundoNombre,
+  primerApellido,
+  segundoApellido: null,
+  nombreCompleto: [primerNombre, segundoNombre, primerApellido].filter(Boolean).join(' '),
   telefono: null,
-  email: null,
-  tipoConductor: tipoConductor as ConductorOpcion['tipoConductor'],
-  licencia: '0801-1990-00000',
-  venceLicencia: days(400),
+  email: id === 'k-mc' ? 'conductor@quickgo.demo' : null,
+  tipoConductor,
+  licencia: `0801-1990-0000${index}`,
+  venceLicencia: days(index === 0 ? 15 : 400),
   estado: 'Activo',
-  tieneAcceso: false,
+  tieneAcceso: id === 'k-mc',
 }))
 
 function subasta(

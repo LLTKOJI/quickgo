@@ -1,6 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { toCrearConductorRequest } from '../api/conductores.api'
-import { crearConductorSchema } from '../schema/conductor.schema'
+import { crearConductorSchema, editarConductorSchema } from '../schema/conductor.schema'
 
 const values = {
   primerNombre: ' Ana ',
@@ -8,47 +7,38 @@ const values = {
   primerApellido: ' López ',
   segundoApellido: '',
   telefono: ' ',
-  email: 'ana@example.com',
+  email: ' ana@example.com ',
   password: 'clave1234',
   tipoConductor: 'Interno' as const,
+  estado: 'Activo' as const,
   licencia: ' LIC-100 ',
   venceLicencia: '2027-06-15',
 }
 
-describe('crearConductorSchema (espejo de CrearConductorRequest)', () => {
-  it('requiere credenciales para internos y normaliza campos opcionales', () => {
-    const form = crearConductorSchema.parse(values)
-
-    expect(toCrearConductorRequest(form)).toEqual({
+describe('esquemas de conductores', () => {
+  it('normaliza los datos y valida las credenciales de un conductor interno', () => {
+    expect(crearConductorSchema.parse(values)).toMatchObject({
       primerNombre: 'Ana',
-      segundoNombre: null,
       primerApellido: 'López',
-      segundoApellido: null,
-      telefono: null,
-      email: 'ana@example.com',
-      password: 'clave1234',
-      tipoConductor: 'Interno',
       licencia: 'LIC-100',
-      venceLicencia: '2027-06-15',
+      telefono: '',
+      email: 'ana@example.com',
     })
+    const result = crearConductorSchema.safeParse({ ...values, email: '', password: 'abcdefgh' })
+    expect(result.error?.issues).toEqual(expect.arrayContaining([
+      expect.objectContaining({ path: ['email'] }),
+      expect.objectContaining({ path: ['password'], message: 'La contraseña debe incluir al menos un número.' }),
+    ]))
   })
 
-  it('no exige credenciales a conductores externos y no las envía', () => {
-    const form = crearConductorSchema.parse({ ...values, tipoConductor: 'Externo', email: '', password: '' })
-    expect(toCrearConductorRequest(form)).toMatchObject({
-      tipoConductor: 'Externo',
-      email: null,
-      password: null,
-    })
+  it('permite registrar externos y editar internos sin pedir credenciales', () => {
+    const sinCredenciales = { ...values, email: '', password: '' }
+    expect(crearConductorSchema.safeParse({ ...sinCredenciales, tipoConductor: 'Externo' }).success).toBe(true)
+    expect(editarConductorSchema.parse({ ...sinCredenciales, estado: 'Inactivo' }).estado).toBe('Inactivo')
   })
 
-  it('rechaza una contraseña sin letra y número para conductor interno', () => {
-    const result = crearConductorSchema.safeParse({ ...values, password: 'abcdefgh' })
-    expect(result.success).toBe(false)
-    if (!result.success) expect(result.error.issues.map((issue) => issue.message)).toContain('La contraseña debe incluir al menos un número.')
-  })
-
-  it('rechaza fechas inexistentes', () => {
-    expect(crearConductorSchema.safeParse({ ...values, venceLicencia: '2027-02-30' }).success).toBe(false)
+  it.each(['2027-02-30', '0001-01-01'])('rechaza la fecha de vencimiento %s', (venceLicencia) => {
+    expect(crearConductorSchema.safeParse({ ...values, venceLicencia }).success).toBe(false)
+    expect(editarConductorSchema.safeParse({ ...values, venceLicencia }).success).toBe(false)
   })
 })

@@ -14,7 +14,8 @@ import { hasRole } from '@/lib/roles'
 import { getSession } from '@/lib/session'
 import { extraerMensajeError } from '../api/conductores.api'
 import { useConductores, useLicenciasPorVencer } from '../api/conductores.queries'
-import type { EstadoConductor, TipoConductor } from '../types'
+import type { Conductor, EstadoConductor, TipoConductor } from '../types'
+import { ConductorForm } from './ConductorForm'
 
 const ESTADOS: EstadoConductor[] = ['Activo', 'Inactivo']
 const TIPOS: TipoConductor[] = ['Interno', 'Externo']
@@ -30,8 +31,10 @@ const tonoEstado: Record<EstadoConductor, StatusTone> = { Activo: 'entregado', I
 
 /** /conductores — Admin y Despachador. */
 export function ConductoresPage() {
-  const rol = getSession()?.rol ?? ''
-  const gestiona = hasRole(rol, ['Admin', 'Despachador'])
+  const session = getSession()
+  const gestiona = session?.tipoEmpresa === 'Transportista' && hasRole(session.rol, ['Admin', 'Despachador'])
+  const [editor, setEditor] = useState<Conductor | null>(null)
+  const [actualizado, setActualizado] = useState(false)
   const [estado, setEstado] = useState<EstadoConductor | ''>('')
   const [tipo, setTipo] = useState<TipoConductor | ''>('')
   const [busqueda, setBusqueda] = useState('')
@@ -62,12 +65,20 @@ export function ConductoresPage() {
         actions={
           gestiona && (
             <ButtonLink to="/conductores/nuevo" variant="primary">
-              <Plus aria-hidden className="size-5" /> Agregar conductor
+              <Plus aria-hidden className="size-5" /> Registrar conductor
             </ButtonLink>
           )
         }
       />
 
+      {actualizado && <Alert tone="success">Conductor actualizado.</Alert>}
+      {gestiona && editor && (
+        <ConductorForm
+          conductor={editor}
+          onCancel={() => setEditor(null)}
+          onSaved={() => { setEditor(null); setActualizado(true) }}
+        />
+      )}
       {gestiona && licencias.isError && (
         <Alert tone="error" title="No pudimos revisar las licencias">
           {extraerMensajeError(licencias.error)}
@@ -117,7 +128,7 @@ export function ConductoresPage() {
                 lista.filter((conductor) => conductor.estado === opcion).length
               )}
             </span>
-            <StatusChip tone={tonoEstado[opcion]} label={opcion} />
+            <StatusChip tone={tonoEstado[opcion]} label={opcion === 'Activo' ? 'Activos' : 'Inactivos'} />
           </button>
         ))}
         <div className="flex items-end">
@@ -210,7 +221,7 @@ export function ConductoresPage() {
                     return (
                       <TableRow key={conductor.id}>
                         <TableCell>
-                          <Link to={`/conductores/${conductor.id}`} className="flex flex-col hover:underline">
+                          <Link to={`/conductores/${conductor.id}`} aria-label={conductor.nombreCompleto} className="flex flex-col hover:underline">
                             <span className="font-medium text-asfalto">{conductor.nombreCompleto}</span>
                             <span className="text-label text-asfalto-3">
                               {conductor.telefono ?? conductor.email ?? 'Sin teléfono ni email'}
@@ -236,6 +247,12 @@ export function ConductoresPage() {
                           <StatusChip tone={tonoEstado[conductor.estado]} label={conductor.estado} />
                         </TableCell>
                         <TableCell>
+                          {gestiona && (
+                            <Button variant="ghost" disabled={!!editor} aria-label={`Editar a ${conductor.nombreCompleto}`}
+                              onClick={() => { setActualizado(false); setEditor(conductor) }}>
+                              Editar
+                            </Button>
+                          )}
                           <Link
                             to={`/conductores/${conductor.id}`}
                             aria-label={`Ver ${conductor.nombreCompleto}`}
@@ -252,7 +269,7 @@ export function ConductoresPage() {
         )}
       </Card>
 
-      {licencias.isSuccess && licencias.data.some((item) => item.vencida) && (
+      {gestiona && licencias.isSuccess && licencias.data.some((item) => item.vencida) && (
         <p className="flex items-center gap-2 text-label text-alerta">
           <AlertTriangle aria-hidden className="size-4" /> Hay conductores con licencia vencida.
         </p>

@@ -42,6 +42,7 @@ export const NAVIGATION: NavGroup[] = [
     label: 'Operación',
     items: [
       { label: 'Panel', path: '/panel', icon: LayoutDashboard, roles: TODOS },
+      { label: 'Mi viaje', path: '/mi-viaje', icon: Navigation, roles: ['Conductor'], tipoEmpresa: TRANSPORTISTA },
       { label: 'Publicar carga', path: '/subastas/nueva', icon: Plus, roles: ['Admin', 'Contratante'], tipoEmpresa: CLIENTE },
       { label: 'Envíos', path: '/envios', icon: Package, roles: ['Admin', 'Despachador', 'Conductor', 'Contratante'] },
       { label: 'Seguimiento', path: '/seguimiento', icon: Navigation, roles: ['Admin', 'Despachador', 'Conductor', 'Contratante'] },
@@ -62,8 +63,8 @@ export const NAVIGATION: NavGroup[] = [
       { label: 'Cotizaciones', path: '/cotizaciones', icon: Gavel, roles: ['Admin', 'Despachador', 'Contratante'], tipoEmpresa: CLIENTE },
       { label: 'Clientes', path: '/clientes', icon: Building2, roles: GESTION, tipoEmpresa: TRANSPORTISTA },
       { label: 'Direcciones', path: '/direcciones', icon: MapPin, roles: ['Admin', 'Despachador', 'Contratante'] },
+      // El portal del Contratante lo ve como "Facturas y pagos" (ver navigationFor).
       { label: 'Facturas', path: '/facturas', icon: FileText, roles: ['Admin', 'Despachador', 'Contratante'] },
-      { label: 'Facturas y pagos', path: '/facturas', icon: FileText, roles: ['Contratante'], tipoEmpresa: CLIENTE },
       { label: 'Contactos', path: '/contactos', icon: Building2, roles: ['Admin', 'Contratante'], tipoEmpresa: CLIENTE },
     ],
   },

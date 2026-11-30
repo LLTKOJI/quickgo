@@ -1,4 +1,4 @@
-import { useEffect, useRef, type ReactNode } from 'react'
+import { useEffect, useId, useRef, type ReactNode } from 'react'
 import { Alert } from '@/components/ui/Alert'
 import { Button } from '@/components/ui/Button'
 
@@ -30,6 +30,7 @@ export function ConfirmarDialog({
   onCancel,
 }: ConfirmarDialogProps) {
   const ref = useRef<HTMLDialogElement>(null)
+  const titleId = useId()
 
   useEffect(() => {
     const dialog = ref.current
@@ -41,7 +42,7 @@ export function ConfirmarDialog({
   return (
     <dialog
       ref={ref}
-      aria-labelledby="confirmar-title"
+      aria-labelledby={titleId}
       onCancel={(event) => {
         event.preventDefault()
         if (!loading) onCancel()
@@ -49,7 +50,7 @@ export function ConfirmarDialog({
       className="m-auto w-[calc(100%-2rem)] max-w-md rounded-card border border-linea bg-blanco p-0 text-asfalto shadow-xl backdrop:bg-asfalto/60"
     >
       <div className="flex flex-col gap-4 p-6">
-        <h2 id="confirmar-title" className="font-display text-h3">
+        <h2 id={titleId} className="font-display text-h3">
           {title}
         </h2>
         <div className="flex flex-col gap-3 text-label text-asfalto-2">{children}</div>

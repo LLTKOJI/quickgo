@@ -19,6 +19,10 @@ public static class Mapeos {
         return new ConductorResponse(
             c.Id,
             usuario?.NombreCompleto ?? string.Empty,
+            usuario?.PrimerNombre ?? string.Empty,
+            usuario?.SegundoNombre,
+            usuario?.PrimerApellido ?? string.Empty,
+            usuario?.SegundoApellido,
             usuario?.Telefono,
             externo ? null : usuario?.Email,
             c.TipoConductor,

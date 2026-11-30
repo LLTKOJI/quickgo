@@ -54,6 +54,13 @@ export function enviosActivosOrdenados(envios: Envio[], limit = 6): Envio[] {
     .slice(0, limit)
 }
 
+/** Prioriza el viaje en curso sobre las próximas asignaciones. */
+export function envioActivoConductor(envios: Envio[]): Envio | undefined {
+  const activos = enviosActivosOrdenados(envios, envios.length)
+  return activos.find((envio) => envio.estado === 'EnCurso')
+    ?? activos.find((envio) => envio.estado === 'Asignado')
+}
+
 export function plural(count: number, singular: string, pluralForm = `${singular}s`): string {
   return `${count} ${count === 1 ? singular : pluralForm}`
 }

@@ -1,9 +1,12 @@
-export interface SeguimientoItem {
+export interface EnvioListado {
   id: string;
-  estado: string;
-  descripcion: string;
-  fecha: string;
-  ubicacion?: string;
+  codigo: string;
+  origen: string; 
+  destino: string;
+  unidad: string;
+  conductor: string;
+  estado: EstadoEnvio;
+  fechaLlegadaEstimada: string; 
 }
 export type EstadoEnvio = 'Pendiente' | 'Asignado' | 'EnCurso' | 'Completado' | 'Cancelado'
 export type TipoServicio = 'Carga' | 'Grua' | 'Maquinaria'
@@ -31,6 +34,10 @@ export interface Envio {
   tarifa: number
   costoExterno: number
   margen: number
+  origenTexto?: string | null
+  destinoTexto?: string | null
+  vehiculoPlaca?: string | null
+  conductorNombre?: string | null
 }
 
 export interface DireccionResumen {
@@ -45,32 +52,4 @@ export interface EnvioDetalle extends Envio {
   destino: DireccionResumen
   vehiculoPlaca: string | null
   conductorNombre: string | null
-}
-
-export interface CrearEnvioRequest {
-  clienteId: string
-  origenDireccionId: string
-  destinoDireccionId: string
-  tipoServicio: TipoServicio
-  fechaProgramada: string
-  pesoKg: number
-  volumenM3: number | null
-  tarifa: number
-}
-
-export interface ClienteEnvio {
-  id: string
-  primerNombre: string
-  segundoNombre: string | null
-  primerApellido: string
-  segundoApellido: string | null
-}
-
-export interface SeguimientoEnvio {
-  id: string
-  envioId: string
-  lat: number | null
-  lng: number | null
-  estado: string
-  momento: string
 }

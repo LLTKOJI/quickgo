@@ -1,11 +1,12 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
+import { conductoresKey } from '@/features/conductores/api/conductores.api'
 import type { ActualizarUsuarioRequest, CrearUsuarioRequest } from '../types'
-import { actualizarUsuario, crearUsuario, desactivarUsuario, listarRoles, listarUsuarios } from './usuarios.api'
+import { actualizarUsuario, crearUsuario, desactivarUsuario, listarRoles, listarUsuarios, usuariosKey } from './usuarios.api'
 
 export const usuariosKeys = {
-  all: ['usuarios'] as const,
+  all: usuariosKey,
   lista: ['usuarios', 'lista'] as const,
-  roles: ['usuarios', 'roles'] as const,
+  roles: ['catalogos', 'roles'] as const,
 }
 
 export function useUsuarios() {
@@ -18,7 +19,10 @@ export function useRoles() {
 
 function useInvalidarUsuarios() {
   const client = useQueryClient()
-  return () => client.invalidateQueries({ queryKey: usuariosKeys.all })
+  return () => Promise.all([
+    client.invalidateQueries({ queryKey: usuariosKeys.all }),
+    client.invalidateQueries({ queryKey: conductoresKey }),
+  ])
 }
 
 export function useCrearUsuario() {

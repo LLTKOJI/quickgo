@@ -41,6 +41,8 @@ public class EnvioResponse
     public Guid? SubastaId { get; set; }
     public Guid OrigenDireccionId { get; set; }
     public Guid DestinoDireccionId { get; set; }
+    public string OrigenTexto { get; set; } = string.Empty;
+    public string DestinoTexto { get; set; } = string.Empty;
     public Guid? VehiculoId { get; set; }
     public Guid? ConductorId { get; set; }
     public TipoServicio? TipoServicio { get; set; }
@@ -51,14 +53,14 @@ public class EnvioResponse
     public decimal Tarifa { get; set; }
     public decimal CostoExterno { get; set; }
     public decimal Margen => Tarifa - CostoExterno;
+    public string? VehiculoPlaca { get; set; }
+    public string? ConductorNombre { get; set; }
 }
 
 public class EnvioDetalleResponse : EnvioResponse
 {
     public DireccionResumenResponse Origen { get; set; } = new();
     public DireccionResumenResponse Destino { get; set; } = new();
-    public string? VehiculoPlaca { get; set; }
-    public string? ConductorNombre { get; set; }
 }
 
 public class AsignarEnvioRequest

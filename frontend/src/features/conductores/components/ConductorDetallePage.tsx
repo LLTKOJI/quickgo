@@ -1,4 +1,4 @@
-import { Link, useParams } from 'react-router'
+import { Link, useLocation, useParams } from 'react-router'
 import { ArrowLeft, CalendarDays, IdCard, Mail, Phone, Truck, UserRound } from 'lucide-react'
 import { Alert } from '@/components/ui/Alert'
 import { ButtonLink } from '@/components/ui/Button'
@@ -25,6 +25,7 @@ const tonoEstado: Record<EstadoConductor, StatusTone> = { Activo: 'entregado', I
 /** /conductores/{id} — perfil e historial de asignaciones. */
 export function ConductorDetallePage() {
   const { id = '' } = useParams()
+  const { state } = useLocation()
   const conductor = useConductor(id)
   const asignaciones = useAsignacionesConductor(id)
 
@@ -68,6 +69,7 @@ export function ConductorDetallePage() {
         />
       </div>
 
+      {state?.creado && <Alert tone="success">Conductor registrado.</Alert>}
       <Card>
         <CardHeader title="Información del conductor" />
         <dl className="grid gap-6 p-6 sm:grid-cols-2 xl:grid-cols-3">

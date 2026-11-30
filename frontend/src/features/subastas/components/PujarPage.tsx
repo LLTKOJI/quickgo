@@ -21,11 +21,12 @@ export function PujarPage() {
   const retirar = useRetirarPuja(id)
   const [miPuja, setMiPuja] = useState<PujaResponse | null>(null)
   const [confirmarRetiro, setConfirmarRetiro] = useState(false)
-  const [retirada, setRetirada] = useState(false)
+  const [retiroConfirmado, setRetirada] = useState(false)
 
   const subasta = abiertas.data?.find((s) => s.id === id)
   const mejorOferta = mejor.data?.monto ?? subasta?.mejorOferta ?? null
   const yaPuje = Boolean(subasta?.yaPuje || miPuja)
+  const retirada = retiroConfirmado || subasta?.estadoMiPuja === 'Retirada'
 
   const volver = (
     <ButtonLink to="/subastas" variant="ghost" className="h-10 w-fit px-3 text-label">

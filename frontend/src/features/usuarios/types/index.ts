@@ -1,10 +1,12 @@
+import type { Rol as NombreRol } from '@/lib/roles'
+
 export type EstadoUsuario = 'Activo' | 'Inactivo'
 
 /** UsuarioResponse */
 export interface Usuario {
   id: string
   rolId: string
-  rol: string
+  rol: NombreRol
   nombreCompleto: string
   primerNombre: string
   segundoNombre: string | null
@@ -18,7 +20,7 @@ export interface Usuario {
 /** RolResponse */
 export interface Rol {
   id: string
-  nombre: string
+  nombre: NombreRol
   descripcion: string | null
 }
 

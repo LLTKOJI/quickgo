@@ -23,7 +23,8 @@ export function getSession(): Session | null {
   if (!raw) return null
   try {
     const session = JSON.parse(raw) as Session
-    if (new Date(session.expiraEn).getTime() <= Date.now()) {
+    const expiraEn = Date.parse(session.expiraEn)
+    if (!session.token || !Number.isFinite(expiraEn) || expiraEn <= Date.now()) {
       clearSession()
       return null
     }

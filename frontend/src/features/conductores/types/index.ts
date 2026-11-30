@@ -1,38 +1,6 @@
-export type EstadoConductor = 'Activo' | 'Inactivo'
-export type TipoConductor = 'Interno' | 'Externo'
-
-/** ConductorResponse */
-export interface Conductor {
-  id: string
-  nombreCompleto: string
-  telefono: string | null
-  email: string | null
-  tipoConductor: TipoConductor
-  licencia: string
-  venceLicencia: string
-  estado: EstadoConductor
-  tieneAcceso: boolean
-}
-
-/** ConductorFiltroQuery */
-export interface ConductorFiltro {
-  estado?: EstadoConductor
-  tipoConductor?: TipoConductor
-}
-
-/** CrearConductorRequest */
-export interface CrearConductorRequest {
-  primerNombre: string
-  segundoNombre: string | null
-  primerApellido: string
-  segundoApellido: string | null
-  telefono: string | null
-  email: string | null
-  password: string | null
-  tipoConductor: TipoConductor
-  licencia: string
-  venceLicencia: string
-}
+export type {
+  ActualizarConductorRequest, Conductor, ConductorFiltro, CrearConductorRequest, EstadoConductor, TipoConductor,
+} from '../api/conductores.api'
 
 /** LicenciaPorVencerResponse */
 export interface LicenciaPorVencer {

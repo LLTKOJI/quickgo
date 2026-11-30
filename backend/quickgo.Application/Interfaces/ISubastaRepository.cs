@@ -1,5 +1,6 @@
 using quickgo.Domain.entities;
 using quickgo.Domain.enums;
+using quickgo.Application.Features.Subastas.DTOs;
 
 namespace quickgo.Application.Interfaces;
 
@@ -20,7 +21,7 @@ public interface ISubastaRepository {
 
     Task<List<Subasta>> ListarAbiertasParaEmpresaAsync(Guid empresaId, Guid? tipoVehiculoId);
     Task<Dictionary<Guid, decimal>> ObtenerMejoresOfertasAsync(IEnumerable<Guid> subastaIds);
-    Task<HashSet<Guid>> ObtenerSubastasPujadasPorEmpresaAsync(Guid empresaId, IEnumerable<Guid> subastaIds);
+    Task<Dictionary<Guid, EstadoPuja>> ObtenerEstadosPujasPorEmpresaAsync(Guid empresaId, IEnumerable<Guid> subastaIds);
     Task<Subasta?> GetAbiertaByIdAsync(Guid id);
     Task<bool> EmpresaTieneVehiculoElegibleAsync(Guid empresaId, Guid tipoVehiculoId, DateOnly hoy);
     Task<Conductor?> GetConductorActivoDeEmpresaAsync(Guid empresaId, Guid conductorId);
@@ -28,6 +29,7 @@ public interface ISubastaRepository {
     Task<Puja> AddPujaAsync(Puja puja);
     Task<Puja?> GetPujaByIdAsync(Guid pujaId);
     Task<List<Puja>> ListarPujasSubastaAsync(Guid subastaId);
+    Task<List<PujaDetalleResponse>> ListarDetallesPujasAsync(Guid empresaPropietariaId, Guid subastaId);
     Task SaveChangesAsync();
     Task<Subasta?> GetByIdConDetalleAsync(Guid empresaId, Guid id);
     Task<Empresa?> GetEmpresaAsync(Guid empresaId);

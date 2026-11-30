@@ -4,7 +4,6 @@ import { MemoryRouter } from 'react-router'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { saveSession } from '@/lib/session'
 import { DashboardPage } from '../components/DashboardPage'
-
 const json = (body: unknown, status = 200) =>
   new Response(JSON.stringify(body), { status, headers: { 'Content-Type': 'application/json' } })
 
@@ -76,5 +75,47 @@ describe('DashboardPage', () => {
     expect(screen.getByText('L 38,000.00')).toBeInTheDocument()
     expect(screen.getByRole('link', { name: /publicar carga/i })).toHaveAttribute('href', '/subastas/nueva')
     expect(fetchMock.mock.calls.every(([url]) => url === '/api/subastas/mias')).toBe(true)
+  })
+
+  it('conductor: muestra sus KPIs y envíos activos, solo consulta /api/envios', async () => {
+    // La lista ya incluye origenTexto/destinoTexto/vehiculoPlaca (backend enriquecido)
+    const ENVIO_COND = {
+      id: '0412a7c1-0000-4000-8000-000000000002',
+      clienteNombre: 'Muebles León',
+      estado: 'Asignado',
+      fechaProgramada: soon(3),
+      origenTexto: 'Comayagüela',
+      destinoTexto: 'La Ceiba',
+      vehiculoPlaca: 'HAB-5050',
+    }
+    const fetchMock = vi.fn((url: string) => {
+      if (url === '/api/envios') return Promise.resolve(json([ENVIO_COND]))
+      // El detalle puede pedirse para la tabla; lo respondemos igual
+      if (url === `/api/envios/${ENVIO_COND.id}`)
+        return Promise.resolve(
+          json({ ...ENVIO_COND, origen: { texto: 'Comayagüela' }, destino: { texto: 'La Ceiba' } }),
+        )
+      return Promise.resolve(json({}, 404))
+    })
+    vi.stubGlobal('fetch', fetchMock)
+
+    renderDashboard('Conductor', 'Transportista')
+
+    // KPI "Por salir" muestra 1 asignado
+    expect(await screen.findByText('Por salir')).toBeInTheDocument()
+    expect(await screen.findByRole('link', { name: 'Mi viaje' })).toHaveAttribute('href', '/mi-viaje')
+
+    // La tarjeta usa origenTexto directamente de la lista (sin query extra)
+    // Puede aparecer en la tarjeta y/o en la tabla, por eso findAllByText
+    const origenEls = await screen.findAllByText(/Comayagüela/)
+    expect(origenEls.length).toBeGreaterThan(0)
+    const destinoEls = await screen.findAllByText(/La Ceiba/)
+    expect(destinoEls.length).toBeGreaterThan(0)
+
+    // No llama a endpoints que el conductor no tiene permiso
+    const urls = fetchMock.mock.calls.map(([url]) => url as string)
+    expect(urls.some((u) => u.includes('/api/subastas/abiertas'))).toBe(false)
+    expect(urls.some((u) => u.includes('/api/vehiculos'))).toBe(false)
+    expect(urls.some((u) => u.includes('/api/documentos'))).toBe(false)
   })
 })

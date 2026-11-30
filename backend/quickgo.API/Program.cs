@@ -9,7 +9,7 @@ using quickgo.API.Security;
 using quickgo.Application;
 using Scalar.AspNetCore;
 
-// Carga el .env (si existe) ANTES de crear el builder para que la configuración lo vea.
+// Carga el .env (si existe) ANTES de crear el builder para que la configuraciÃ³n lo vea.
 try
 {
     Env.TraversePath().Load();
@@ -21,13 +21,18 @@ catch (FileNotFoundException)
 
 var builder = WebApplication.CreateBuilder(args);
 
-var connectionString = builder.Configuration.GetConnectionString("PostgresConnection")
-                       ?? Environment.GetEnvironmentVariable("ConnectionStrings__PostgresConnection")
-                       ?? (builder.Environment.IsDevelopment()
-                           ? "Host=localhost;Port=5433;Database=quickgo;Username=quickgo;Password=quickgo_dev"
-                           : null)
-                       ?? throw new InvalidOperationException(
-                           "Falta la cadena de conexion. Define ConnectionStrings__PostgresConnection o ConnectionStrings:PostgresConnection.");
+if (builder.Environment.IsDevelopment())
+{
+    builder.Configuration.AddJsonFile("appsettings.Development.local.json", optional: true)
+        .AddEnvironmentVariables()
+        .AddCommandLine(args);
+}
+
+var connectionString = builder.Configuration.GetConnectionString("PostgresConnection");
+if (string.IsNullOrWhiteSpace(connectionString))
+{
+    throw new InvalidOperationException("Falta la cadena de conexion. Define ConnectionStrings__PostgresConnection o ConnectionStrings:PostgresConnection.");
+}
 
 
 
@@ -35,6 +40,8 @@ builder.Services.AddApplication();
 builder.Services.AddInfrastructure(connectionString);
 builder.Services.AddQuickGoAuth(builder.Configuration, builder.Environment);
 builder.Services.AddHostedService<MigracionesHostedService>();
+builder.Services.AddHostedService<DemoSeedHostedService>();
+builder.Services.AddHostedService<SeguimientoAutomaticoHostedService>();
 builder.Services.AddOpenApi(options =>
 {
     options.AddDocumentTransformer((document, context, cancellationToken) =>
@@ -81,6 +88,17 @@ builder.Services.AddControllers()
         // Los enums viajan como texto con el nombre exacto de cada valor
         options.JsonSerializerOptions.Converters.Add(new JsonStringEnumConverter()));
 
+const string frontendCors = "frontend";
+builder.Services.AddCors(options =>
+{
+    options.AddPolicy(frontendCors, policy =>
+        policy.WithOrigins(
+                "http://localhost:5173",
+                "http://127.0.0.1:5173")
+            .AllowAnyHeader()
+            .AllowAnyMethod());
+});
+
 var app = builder.Build();
 
 app.UseGlobalValidationExceptionHandler();
@@ -105,7 +123,8 @@ else
     app.UseExceptionHandler();
 }
 
-app.UseStatusCodePages(); // 401, 403 y 404 también salen como ProblemDetails
+app.UseStatusCodePages(); // 401, 403 y 404 tambiÃ©n salen como ProblemDetails
+app.UseCors(frontendCors);
 app.UseAuthentication();
 app.UseAuthorization();
 app.MapControllers();

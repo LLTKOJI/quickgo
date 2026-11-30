@@ -1,0 +1,8 @@
+**/bin
+**/obj
+**/.env
+**/.env.*
+**/.git
+**/.vs
+**/appsettings.*.local.json
+quickgo.Tests

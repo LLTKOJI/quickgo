@@ -12,23 +12,17 @@ import { TextField } from '@/components/ui/TextField'
 import { getSession } from '@/lib/session'
 import { extraerMensajeError } from '../api/usuarios.api'
 import { useDesactivarUsuario, useRoles, useUsuarios } from '../api/usuarios.queries'
+import { ROL_LABEL } from '@/lib/roles'
+import { rolesCompatibles } from './UsuarioForm'
 import { UsuarioFormDialog } from './UsuarioFormDialog'
 import type { Usuario } from '../types'
 
 type FiltroEstado = 'Todos' | 'Activo' | 'Inactivo'
 
-function rolesCompatibles(roles: NonNullable<ReturnType<typeof useRoles>['data']>, tipoEmpresa?: string) {
-  return roles.filter((rol) => {
-    if (rol.nombre === 'Admin') return true
-    if (tipoEmpresa === 'Transportista') return rol.nombre === 'Despachador' || rol.nombre === 'Conductor'
-    if (tipoEmpresa === 'Contratante') return rol.nombre === 'Contratante'
-    return false
-  })
-}
-
 /** /usuarios — Admin; administra solo las cuentas de su empresa. */
 export function UsuariosPage() {
   const session = getSession()
+  const [mensaje, setMensaje] = useState<string | null>(null)
   const usuarios = useUsuarios()
   const rolesQuery = useRoles()
   const desactivar = useDesactivarUsuario()
@@ -52,11 +46,13 @@ export function UsuariosPage() {
   const activos = lista.filter((usuario) => usuario.activo).length
   const abrirCrear = () => {
     setUsuarioEditando(null)
+    setMensaje(null)
     setFormAbierto(true)
   }
 
   const abrirEditar = (usuario: Usuario) => {
     setUsuarioEditando(usuario)
+    setMensaje(null)
     setFormAbierto(true)
   }
 
@@ -65,6 +61,7 @@ export function UsuariosPage() {
     setErrorDesactivar(null)
     try {
       await desactivar.mutateAsync(usuarioDesactivar.id)
+      setMensaje('Usuario desactivado.')
       setUsuarioDesactivar(null)
     } catch (error) {
       setErrorDesactivar(extraerMensajeError(error))
@@ -88,6 +85,7 @@ export function UsuariosPage() {
         }
       />
 
+      {mensaje && <Alert tone="success">{mensaje}</Alert>}
       {rolesQuery.isError && (
         <Alert tone="error" title="No pudimos cargar los roles">
           {extraerMensajeError(rolesQuery.error)}
@@ -187,7 +185,7 @@ export function UsuariosPage() {
                           </span>
                         </div>
                       </TableCell>
-                      <TableCell>{usuario.rol}</TableCell>
+                      <TableCell>{ROL_LABEL[usuario.rol] ?? usuario.rol}</TableCell>
                       <TableCell>
                         <StatusChip tone={usuario.activo ? 'entregado' : 'neutro'} label={usuario.activo ? 'Activo' : 'Inactivo'} />
                       </TableCell>
@@ -196,6 +194,7 @@ export function UsuariosPage() {
                           <button
                             type="button"
                             aria-label={`Editar ${usuario.nombreCompleto}`}
+                            disabled={rolesQuery.isError || roles.length === 0}
                             onClick={() => abrirEditar(usuario)}
                             className="flex size-10 items-center justify-center rounded-control text-asfalto-3 hover:bg-papel hover:text-asfalto"
                           >
@@ -206,6 +205,7 @@ export function UsuariosPage() {
                             aria-label={`Desactivar ${usuario.nombreCompleto}`}
                             disabled={!usuario.activo}
                             onClick={() => {
+                              setMensaje(null)
                               setErrorDesactivar(null)
                               setUsuarioDesactivar(usuario)
                             }}
@@ -228,6 +228,7 @@ export function UsuariosPage() {
           usuario={usuarioEditando}
           roles={roles}
           onClose={() => setFormAbierto(false)}
+          onSaved={(message) => { setFormAbierto(false); setMensaje(message) }}
         />
       )}
 

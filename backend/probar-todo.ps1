@@ -59,12 +59,16 @@ function Cuenta($o) { if ($null -eq $o) { 0 } else { @($o).Count } }
 function Dia($n) { (Get-Date).AddDays($n).ToString("yyyy-MM-dd") }
 function Iso($d) { (Get-Date).ToUniversalTime().AddDays($d).ToString("yyyy-MM-ddTHH:mm:ssZ") }
 function Psql($sql) {
+    $argsPsql = @("exec", "-i", $Contenedor, "psql", "-U", $Usuario, "-d", $Db, "-v", "ON_ERROR_STOP=1")
     $engines = @(
-        @{ Cmd = "docker"; Args = @("exec", "-i", $Contenedor, "psql", "-U", $Usuario, "-d", $Db, "-v", "ON_ERROR_STOP=1") },
-        @{ Cmd = "podman"; Args = @("exec", "-i", $Contenedor, "psql", "-U", $Usuario, "-d", $Db, "-v", "ON_ERROR_STOP=1") },
-        @{ Cmd = "wsl";    Args = @("docker", "exec", "-i", $Contenedor, "psql", "-U", $Usuario, "-d", $Db, "-v", "ON_ERROR_STOP=1") },
-        @{ Cmd = "wsl";    Args = @("podman", "exec", "-i", $Contenedor, "psql", "-U", $Usuario, "-d", $Db, "-v", "ON_ERROR_STOP=1") }
+        @{ Cmd = "docker"; Args = $argsPsql },
+        @{ Cmd = "podman"; Args = $argsPsql },
+        @{ Cmd = "$env:LOCALAPPDATA\Programs\Podman\podman.exe"; Args = $argsPsql },
+        @{ Cmd = "C:\Program Files\Podman\podman.exe"; Args = $argsPsql },
+        @{ Cmd = "wsl"; Args = @("docker", "exec", "-i", $Contenedor, "psql", "-U", $Usuario, "-d", $Db, "-v", "ON_ERROR_STOP=1") },
+        @{ Cmd = "wsl"; Args = @("podman", "exec", "-i", $Contenedor, "psql", "-U", $Usuario, "-d", $Db, "-v", "ON_ERROR_STOP=1") }
     )
+    $ultimoError = ""
     foreach ($e in $engines) {
         if (-not (Get-Command $e.Cmd -ErrorAction SilentlyContinue)) { continue }
         $prev = $ErrorActionPreference; $ErrorActionPreference = "Continue"
@@ -72,9 +76,10 @@ function Psql($sql) {
         $code = $LASTEXITCODE
         $ErrorActionPreference = $prev
         if ($code -eq 0) { $global:LASTEXITCODE = 0; return $out }
+        $ultimoError = "$($e.Cmd) $($e.Args -join ' ') -> $($out | Out-String)"
     }
     $global:LASTEXITCODE = 1
-    return "No se pudo ejecutar psql en el contenedor '$Contenedor'. Verifica que Docker/Podman este corriendo y que el contenedor exista."
+    return "No se pudo ejecutar psql en el contenedor '$Contenedor'. Verifica que Docker/Podman este corriendo y que el contenedor exista. $ultimoError"
 }
 
 $rolAdmin = "a0000000-0000-0000-0000-000000000001"
@@ -403,5 +408,25 @@ if ($script:fallos.Count -gt 0) {
     Write-Host ""; Write-Host "Pruebas que fallaron:" -ForegroundColor Red
     $script:fallos | ForEach-Object { Write-Host (" - " + $_) -ForegroundColor Red }
 }
+Write-Host ""
+Write-Host "========== CREDENCIALES DE ESTA CORRIDA ==========" -ForegroundColor Cyan
+Write-Host ("Contrasena para todas: " + $Clave) -ForegroundColor Yellow
+Write-Host ""
+Write-Host "Transportista A - Transportes Honduras $s" -ForegroundColor White
+Write-Host ("  Admin        " + $emailA)
+Write-Host ("  Despachador  " + $emailDesp)
+Write-Host ("  Conductor    " + $emailCond)
+Write-Host ""
+Write-Host "Contratante C - Constructora Cima $s" -ForegroundColor White
+Write-Host ("  Admin        " + $emailC)
+Write-Host ("  Contratante  contr.$s@contratante.hn")
+Write-Host ""
+Write-Host "Transportista B - Fletes del Norte $s" -ForegroundColor White
+Write-Host ("  Admin        " + $emailB)
+Write-Host ("  Conductor    condb.$s@otra.hn")
+Write-Host ""
+Write-Host "Contratante D - Inmobiliaria Sol $s" -ForegroundColor White
+Write-Host ("  Admin        " + $emailD)
+Write-Host ("  Contratante  contr.$s@contratante2.hn")
 Write-Host ""
 Write-Host "Pendientes (excluidas por indicacion): B2-05 Docker, B3-05 CI/CD." -ForegroundColor DarkYellow

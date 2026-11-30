@@ -36,6 +36,7 @@ export interface SubastaAbierta {
   mejorOferta: number | null
 
   yaPuje: boolean
+  estadoMiPuja?: EstadoPuja | null
 }
 
 

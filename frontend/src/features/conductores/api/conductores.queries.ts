@@ -1,4 +1,5 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
+import { vehiculosKeys } from '@/features/vehiculos/api/vehiculos.queries'
 import type { ConductorFiltro } from '../types'
 import {
   crearConductor,
@@ -13,7 +14,7 @@ export const conductoresKeys = {
   all: ['conductores'] as const,
   lista: (filtro: ConductorFiltro = {}) => ['conductores', 'lista', filtro] as const,
   detalle: (id: string) => ['conductores', 'detalle', id] as const,
-  asignaciones: (id: string) => ['conductores', 'asignaciones', id] as const,
+  asignaciones: (id: string) => [...vehiculosKeys.all, 'asignaciones-conductor', id] as const,
   licenciasPorVencer: (dias: number) => ['conductores', 'licencias-por-vencer', dias] as const,
 }
 

@@ -22,6 +22,7 @@ public class SubastaAbiertaResponse
     public DateTimeOffset FechaCierre { get; set; }
     public decimal? MejorOferta { get; set; }
     public bool YaPuje { get; set; }
+    public EstadoPuja? EstadoMiPuja { get; set; }
 }
 
 public class CrearPujaRequest

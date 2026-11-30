@@ -15,6 +15,7 @@ import type { ActualizarUsuarioRequest, CrearUsuarioRequest, Rol, Usuario } from
 interface UsuarioFormDialogProps {
   usuario: Usuario | null
   roles: Rol[]
+  onSaved?: (message: string) => void
   onClose: () => void
 }
 
@@ -31,7 +32,7 @@ const CAMPOS = new Set<keyof UsuarioFormValues>([
 
 const nullable = (value: string) => value.trim() || null
 
-export function UsuarioFormDialog({ usuario, roles, onClose }: UsuarioFormDialogProps) {
+export function UsuarioFormDialog({ usuario, roles, onClose, onSaved }: UsuarioFormDialogProps) {
   const dialogRef = useRef<HTMLDialogElement>(null)
   const [errorServidor, setErrorServidor] = useState<string | null>(null)
   const crear = useCrearUsuario()
@@ -83,7 +84,8 @@ export function UsuarioFormDialog({ usuario, roles, onClose }: UsuarioFormDialog
           password: values.password,
         } satisfies CrearUsuarioRequest)
       }
-      onClose()
+      if (onSaved) onSaved(usuario ? 'Usuario actualizado.' : 'Usuario creado.')
+      else onClose()
     } catch (error) {
       if (error instanceof ApiError) {
         for (const [field, messages] of Object.entries(error.fieldErrors)) {
@@ -129,8 +131,8 @@ export function UsuarioFormDialog({ usuario, roles, onClose }: UsuarioFormDialog
 
         {errorServidor && <Alert tone="error" title="No pudimos guardar el usuario">{errorServidor}</Alert>}
 
-        <div className="grid gap-4 sm:grid-cols-2">
-          <TextField label="Primer nombre" autoComplete="given-name" maxLength={60} error={errors.primerNombre?.message} {...register('primerNombre')} />
+        <fieldset disabled={guardando} className="grid gap-4 sm:grid-cols-2">
+          <TextField label="Primer nombre" autoFocus autoComplete="given-name" maxLength={60} error={errors.primerNombre?.message} {...register('primerNombre')} />
           <TextField label="Segundo nombre" optional maxLength={60} error={errors.segundoNombre?.message} {...register('segundoNombre')} />
           <TextField label="Primer apellido" autoComplete="family-name" maxLength={60} error={errors.primerApellido?.message} {...register('primerApellido')} />
           <TextField label="Segundo apellido" optional maxLength={60} error={errors.segundoApellido?.message} {...register('segundoApellido')} />
@@ -143,7 +145,9 @@ export function UsuarioFormDialog({ usuario, roles, onClose }: UsuarioFormDialog
               </option>
             ))}
           </SelectField>
-          {!editando && (
+          {usuario ? (
+            <TextField label="Email" value={usuario.email} readOnly />
+          ) : (
             <>
               <TextField label="Email" type="email" autoComplete="email" maxLength={150} error={errors.email?.message} {...register('email')} />
               <TextField
@@ -156,13 +160,13 @@ export function UsuarioFormDialog({ usuario, roles, onClose }: UsuarioFormDialog
               />
             </>
           )}
-        </div>
+        </fieldset>
 
         <div className="flex flex-col-reverse gap-3 border-t border-linea pt-4 sm:flex-row sm:justify-end">
           <Button type="button" variant="secondary" onClick={onClose} disabled={guardando}>
             Cancelar
           </Button>
-          <Button type="submit" loading={guardando}>
+          <Button type="submit" loading={guardando} disabled={roles.length === 0}>
             {editando ? 'Guardar cambios' : 'Crear usuario'}
           </Button>
         </div>

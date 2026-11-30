@@ -296,12 +296,18 @@ public class EnvioService
     {
         var empresaDatos = _tenant.Rol == Roles.Contratante ? e.EmpresaId : _tenant.EmpresaId!.Value;
         var cliente = await _repo.GetClienteAsync(empresaDatos, e.ClienteId, ct);
+        var origen = await _repo.GetDireccionAsync(empresaDatos, e.OrigenDireccionId, ct);
+        var destino = await _repo.GetDireccionAsync(empresaDatos, e.DestinoDireccionId, ct);
+        var vehiculo = e.VehiculoId.HasValue ? await _repo.GetVehiculoAsync(empresaDatos, e.VehiculoId.Value, ct) : null;
+        var conductor = e.ConductorId.HasValue ? await _repo.GetConductorAsync(empresaDatos, e.ConductorId.Value, ct) : null;
         return new EnvioResponse
         {
             Id = e.Id, ClienteId = e.ClienteId, ClienteNombre = NombreCliente(cliente),
             SubastaId = e.SubastaId, OrigenDireccionId = e.OrigenDireccionId, DestinoDireccionId = e.DestinoDireccionId,
+            OrigenTexto = ToDir(origen).Texto, DestinoTexto = ToDir(destino).Texto,
             VehiculoId = e.VehiculoId, ConductorId = e.ConductorId, TipoServicio = e.TipoServicio, Estado = e.Estado,
-            PesoKg = e.PesoKg, VolumenM3 = e.VolumenM3, FechaProgramada = e.FechaProgramada, Tarifa = e.Tarifa, CostoExterno = e.CostoExterno
+            PesoKg = e.PesoKg, VolumenM3 = e.VolumenM3, FechaProgramada = e.FechaProgramada, Tarifa = e.Tarifa, CostoExterno = e.CostoExterno,
+            VehiculoPlaca = vehiculo?.Placa, ConductorNombre = conductor?.Usuario?.NombreCompleto
         };
     }
 
@@ -311,16 +317,16 @@ public class EnvioService
         var empresaDatos = _tenant.Rol == Roles.Contratante ? e.EmpresaId : _tenant.EmpresaId!.Value;
         var origen = await _repo.GetDireccionAsync(empresaDatos, e.OrigenDireccionId, ct);
         var destino = await _repo.GetDireccionAsync(empresaDatos, e.DestinoDireccionId, ct);
-        var vehiculo = e.VehiculoId.HasValue ? await _repo.GetVehiculoAsync(empresaDatos, e.VehiculoId.Value, ct) : null;
-        var conductor = e.ConductorId.HasValue ? await _repo.GetConductorAsync(empresaDatos, e.ConductorId.Value, ct) : null;
+        // Vehículo y conductor ya vienen resueltos en baseResp (MapAsync).
         return new EnvioDetalleResponse
         {
             Id = baseResp.Id, ClienteId = baseResp.ClienteId, ClienteNombre = baseResp.ClienteNombre, SubastaId = baseResp.SubastaId,
             OrigenDireccionId = baseResp.OrigenDireccionId, DestinoDireccionId = baseResp.DestinoDireccionId,
+            OrigenTexto = baseResp.OrigenTexto, DestinoTexto = baseResp.DestinoTexto,
             VehiculoId = baseResp.VehiculoId, ConductorId = baseResp.ConductorId, TipoServicio = baseResp.TipoServicio, Estado = baseResp.Estado,
             PesoKg = baseResp.PesoKg, VolumenM3 = baseResp.VolumenM3, FechaProgramada = baseResp.FechaProgramada, Tarifa = baseResp.Tarifa, CostoExterno = baseResp.CostoExterno,
-            Origen = ToDir(origen), Destino = ToDir(destino),
-            VehiculoPlaca = vehiculo?.Placa, ConductorNombre = conductor?.Usuario?.NombreCompleto
+            VehiculoPlaca = baseResp.VehiculoPlaca, ConductorNombre = baseResp.ConductorNombre,
+            Origen = ToDir(origen), Destino = ToDir(destino)
         };
     }
 

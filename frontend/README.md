@@ -1,78 +1,54 @@
-# React + TypeScript + Vite
+# QuickGo · Frontend
 
-This template provides a minimal setup to get React working in Vite with HMR and some ESLint rules.
+Aplicación web de la fase 3 de QuickGo (UNAH): operación de envíos, flota, subastas inversas y facturación para empresas hondureñas.
 
-Currently, two official plugins are available:
+## Requisitos
 
-- [@vitejs/plugin-react](https://github.com/vitejs/vite-plugin-react/blob/main/packages/plugin-react) uses [Oxc](https://oxc.rs)
-- [@vitejs/plugin-react-swc](https://github.com/vitejs/vite-plugin-react/blob/main/packages/plugin-react-swc) uses [SWC](https://swc.rs/)
+- Entorno verificado: Node.js **26.13.0** (no LTS) y pnpm **12.16.1**.
+- El lockfile fija React **19.3.1**, TypeScript **6.0.3**, Vite **8.3.8** y Leaflet **1.9.4**.
+- API .NET SDK **10.0.401** y PostgreSQL **16**. Consulta el [README del backend](../backend/README.md).
 
-## React Compiler
+## Instalación y ejecución
 
-The React Compiler is enabled on this template. See [this documentation](https://react.dev/learn/react-compiler) for more information.
+Desde la raíz:
 
-Note: This will impact Vite dev & build performances.
-You can also try [the experimental native React Compiler support in plugin-react](https://github.com/vitejs/vite-plugin-react/blob/main/packages/plugin-react/README.md#rust-react-compiler) by using `compiler: true` in the plugin options instead of using the Babel plugin.
-
-## Expanding the ESLint configuration
-
-If you are developing a production application, we recommend updating the configuration to enable type-aware lint rules:
-
-```js
-export default defineConfig([
-  globalIgnores(['dist']),
-  {
-    files: ['**/*.{ts,tsx}'],
-    extends: [
-      // Other configs...
-
-      // Remove tseslint.configs.recommended and replace with this
-      tseslint.configs.recommendedTypeChecked,
-      // Alternatively, use this for stricter rules
-      tseslint.configs.strictTypeChecked,
-      // Optionally, add this for stylistic rules
-      tseslint.configs.stylisticTypeChecked,
-
-      // Other configs...
-    ],
-    languageOptions: {
-      parserOptions: {
-        project: ['./tsconfig.node.json', './tsconfig.app.json'],
-        tsconfigRootDir: import.meta.dirname,
-      },
-      // other options...
-    },
-  },
-])
-
+```powershell
+cd frontend
+pnpm install --frozen-lockfile
+pnpm dev
 ```
 
-You can also install [eslint-plugin-react-x](https://npmx.dev/package/eslint-plugin-react-x) and [eslint-plugin-react-dom](https://npmx.dev/package/eslint-plugin-react-dom) for React-specific lint rules:
+Abre http://localhost:5173. El proxy de Vite pasa `/api` al backend en http://localhost:5010 de forma predeterminada; configura `QUICKGO_API_URL` si usas otro destino. No actives `VITE_API_MOCKS` para probar contra la API. Para desplegar la compilación, configura también el proxy de `/api` y el fallback de rutas de la SPA en el servidor.
 
-```js
-// eslint.config.js
-import reactX from 'eslint-plugin-react-x'
-import reactDom from 'eslint-plugin-react-dom'
+## Uso
 
-export default defineConfig([
-  globalIgnores(['dist']),
-  {
-    files: ['**/*.{ts,tsx}'],
-    extends: [
-      // Other configs...
-      // Enable lint rules for React
-      reactX.configs['recommended-typescript'],
-      // Enable lint rules for React DOM
-      reactDom.configs.recommended,
-    ],
-    languageOptions: {
-      parserOptions: {
-        project: ['./tsconfig.node.json', './tsconfig.app.json'],
-        tsconfigRootDir: import.meta.dirname,
-      },
-      // other options...
-    },
-  },
-])
+- **Transportista:** desde Envíos, registra un cliente y dos direcciones si no existen. Crea y asigna el envío a un conductor activo y a una unidad con seguro vigente. Inicia el recorrido para verlo en Seguimiento.
+- **Contratante:** registra dos direcciones, publica una subasta y revisa las pujas. Para pujar desde otra empresa, usa un transportista con vehículo del tipo solicitado, seguro vigente y conductor activo.
+- **Seguimiento:** consulta cada dos minutos el último punto que devuelve la API. En Development puede provenir de una simulación; no es GPS real y la línea del mapa no es una ruta por carretera.
+- **Mi viaje (`/mi-viaje`):** solo para el rol Conductor de un transportista. Desde el panel o el menú, abre el envío en curso o la próxima asignación. El mapa Leaflet 1.9.4 muestra origen y destino en línea recta. Con un envío asignado, pulsa **Iniciar viaje**; con uno en curso, pulsa **Completar entrega**.
 
+## Estructura y flujo
+
+- `src/app/`: rutas, permisos y configuración de consultas.
+- `src/features/`: módulos por función.
+- `src/components/` y `src/layouts/`: interfaz compartida.
+- `src/lib/`: sesión, cliente HTTP y formato.
+
+```mermaid
+flowchart LR
+  UI[Pantalla React] --> Q[TanStack Query]
+  Q --> HTTP[Cliente HTTP con token]
+  HTTP --> API[API .NET]
+  API --> DB[(PostgreSQL)]
 ```
+
+El modelo de datos está en el [backend](../backend/README.md).
+
+## Pruebas
+
+```powershell
+pnpm run test
+pnpm run build
+```
+
+Las pruebas de frontend usan respuestas simuladas. La verificación de navegador con PostgreSQL para esta integración queda pendiente mientras Podman y la API estén apagados.

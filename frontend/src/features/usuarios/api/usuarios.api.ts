@@ -2,6 +2,10 @@ import { api } from '@/lib/api'
 import { ApiError } from '@/lib/http'
 import type { ActualizarUsuarioRequest, CrearUsuarioRequest, Rol, Usuario } from '../types'
 
+export type { ActualizarUsuarioRequest, CrearUsuarioRequest, Rol as RolOpcion, Usuario } from '../types'
+
+export const usuariosKey = ['usuarios'] as const
+
 export function extraerMensajeError(error: unknown): string {
   if (error instanceof ApiError) {
     if (error.status === 403) return 'Tu rol no tiene permiso para esta acción.'
