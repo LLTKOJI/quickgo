@@ -1,5 +1,5 @@
 import { useState } from 'react'
-import { Search } from 'lucide-react'
+import { Plus, Search } from 'lucide-react'
 import { Link } from 'react-router'
 import { Alert } from '@/components/ui/Alert'
 import { Button, ButtonLink } from '@/components/ui/Button'
@@ -19,24 +19,38 @@ export default function EnviosLista() {
   const lista = envios.data ?? []
   const filtro = busqueda.trim().toLocaleLowerCase()
   const filas = lista.map((envio) => ({ envio, estado: estadoVisualEnvio(envio) })).filter(({ envio, estado }) =>
-    [envio.id, envio.clienteNombre, envio.vehiculoPlaca, envio.conductorNombre, envio.estado, estado.label]
+    [envio.id, shortCode(envio.id), envio.clienteNombre, envio.origenTexto, envio.destinoTexto, envio.vehiculoPlaca, envio.conductorNombre, envio.estado, estado.label]
       .some((valor) => valor?.toLocaleLowerCase().includes(filtro)),
   )
 
   return (
-    <div className="flex flex-col gap-6">
+    <div className="mx-auto flex w-full max-w-6xl flex-col gap-6">
       <PageHeader
         title="Envíos"
         description="Consulta los envíos y su estado actual."
-        actions={gestiona && <ButtonLink to="/envios/nuevo">Nuevo envío</ButtonLink>}
+        actions={gestiona && <ButtonLink to="/envios/nuevo"><Plus aria-hidden size={20} /> Nuevo envío</ButtonLink>}
       />
+      {envios.isSuccess && (
+        <dl className="grid gap-4 md:grid-cols-3">
+          {[
+            { label: 'Envíos en ruta', estados: ['EnCurso'] },
+            { label: 'Pendientes / asignados', estados: ['Pendiente', 'Asignado'] },
+            { label: 'Completados', estados: ['Completado'] },
+          ].map(({ label, estados }) => (
+            <div key={label} className="rounded-xl border border-linea bg-blanco p-5 shadow-sm dark:bg-asfalto-2">
+              <dt className="text-xs font-semibold uppercase tracking-wider text-asfalto-3 dark:text-gray-400">{label}</dt>
+              <dd className="mt-1 font-display text-3xl font-bold">{lista.filter((envio) => estados.includes(envio.estado)).length}</dd>
+            </div>
+          ))}
+        </dl>
+      )}
       <div className="relative">
         <Search aria-hidden className="absolute left-3 top-1/2 size-5 -translate-y-1/2 text-asfalto-3" />
         <input
           aria-label="Buscar envíos"
           type="search"
-          placeholder="Buscar por código, cliente, unidad, conductor o estado..."
-          className="h-12 w-full rounded-control border border-linea bg-white pl-10 pr-4 text-body outline-none focus:ring-2 focus:ring-ambar"
+           placeholder="Buscar por código, cliente, ruta, unidad, conductor o estado..."
+          className="h-12 w-full rounded-control border border-linea bg-blanco pl-10 pr-4 text-body outline-none focus:ring-2 focus:ring-ambar dark:bg-asfalto-2"
           value={busqueda}
           onChange={(event) => setBusqueda(event.target.value)}
         />
@@ -47,7 +61,7 @@ export default function EnviosLista() {
           <Button variant="secondary" onClick={() => void envios.refetch()}>Reintentar</Button>
         </div>
       ) : (
-        <div className="overflow-x-auto rounded-card border border-linea bg-white">
+        <div className="overflow-x-auto rounded-xl border border-linea bg-blanco shadow-sm dark:bg-asfalto-2">
           <Table>
             <TableHead>
               <TableHeaderCell>Código</TableHeaderCell>

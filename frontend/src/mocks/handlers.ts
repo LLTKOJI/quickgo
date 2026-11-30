@@ -1,11 +1,15 @@
 import { ApiError } from '@/lib/http'
-import type { Envio } from '@/features/envios/types'
+import type { ActualizarUsuarioRequest, CrearUsuarioRequest, Usuario } from '@/features/usuarios/types'
+import type { Envio, EnvioDetalle } from '@/features/envios/types'
 import type { ActualizarConductorRequest, Conductor, CrearConductorRequest } from '@/features/conductores/api/conductores.api'
 import type { PujaDetalle, Subasta, SubastaAbierta } from '@/features/subastas/types'
 import type { Asignacion, DocumentoVehiculo, Vehiculo } from '@/features/vehiculos/types'
 import {
   conductores,
   DEMO_PASSWORD,
+  demoRoles,
+  clientes,
+  usuariosDemo,
   demoUsers,
   direcciones,
   documentosVehiculo,
@@ -27,6 +31,8 @@ interface MockOptions {
 
 const delay = (ms: number) => new Promise((resolve) => setTimeout(resolve, ms))
 
+const demoPasswords: Record<string, string> = {}
+
 function rolFromToken(token: string | undefined): string {
   if (!token?.startsWith('mock.')) throw new ApiError(401, 'No autenticado', 'Tu sesión expiró.')
   return token.split('.')[1]
@@ -38,10 +44,44 @@ function requireRole(token: string | undefined, roles: string[]) {
   }
 }
 
+function empresaFromToken(token: string | undefined): string {
+  if (!token?.startsWith('mock.')) throw new ApiError(401, 'No autenticado', 'Tu sesión expiró.')
+  return token.split('.')[2] ?? ''
+}
+
+function emailFromToken(token: string | undefined): string {
+  if (!token?.startsWith('mock.')) throw new ApiError(401, 'No autenticado', 'Tu sesión expiró.')
+  return decodeURIComponent(token.split('.').slice(3).join('.').split(':')[0])
+}
+
+function rolCompatible(rol: string, tipoEmpresa: string): boolean {
+  return rol === 'Admin' || (tipoEmpresa === 'Transportista' && ['Despachador', 'Conductor'].includes(rol)) ||
+    (tipoEmpresa === 'Contratante' && rol === 'Contratante')
+}
+
+function usuarioResponse(usuario: Usuario & { tipoEmpresa: string }): Usuario {
+  return {
+    id: usuario.id,
+    rolId: usuario.rolId,
+    rol: usuario.rol,
+    nombreCompleto: usuario.nombreCompleto,
+    primerNombre: usuario.primerNombre,
+    segundoNombre: usuario.segundoNombre,
+    primerApellido: usuario.primerApellido,
+    segundoApellido: usuario.segundoApellido,
+    telefono: usuario.telefono,
+    email: usuario.email,
+    activo: usuario.activo,
+  }
+}
+
 function puedeVerEnvio(token: string | undefined, envio: Envio) {
   if (rolFromToken(token) !== 'Conductor') return true
-  const conductorId = token?.split('.')[3]
-  return Boolean(conductorId && envio.conductorId === conductorId)
+  return envio.conductorId !== null && puedeVerConductorMock(token, envio.conductorId)
+}
+
+function resumenEnvio({ origen, destino, ...envio }: EnvioDetalle): Envio {
+  return { ...envio, origenTexto: origen.texto, destinoTexto: destino.texto }
 }
 
 /** Simula la API de QuickGo con las mismas reglas de roles del backend. */
@@ -54,13 +94,13 @@ export async function mockRequest<T>(path: string, { method, body, token }: Mock
   if (route === 'POST /auth/login') {
     const { email, password } = body as { email: string; password: string }
     const user = demoUsers[email.toLowerCase()]
-    if (!user || password !== DEMO_PASSWORD) {
+    if (!user || password !== (demoPasswords[email.toLowerCase()] ?? DEMO_PASSWORD)) {
       throw new ApiError(401, 'No autenticado', 'Credenciales inválidas.')
     }
-    const conductorId = user.rol === 'Conductor' ? conductores.find((c) => c.nombreCompleto === user.nombreCompleto)?.id : undefined
+    const conductorId = user.rol === 'Conductor' ? conductores.find((c) => c.email?.toLowerCase() === email.toLowerCase())?.id : undefined
     return {
       ...user,
-      token: `mock.${user.rol}.${user.tipoEmpresa}${conductorId ? `.${conductorId}` : ''}`,
+      token: `mock.${user.rol}.${user.tipoEmpresa}.${encodeURIComponent(email.toLowerCase())}${conductorId ? `:${conductorId}` : ''}`,
       expiraEn: new Date(Date.now() + 8 * 3_600_000).toISOString(),
     } as T
   }
@@ -75,16 +115,166 @@ export async function mockRequest<T>(path: string, { method, body, token }: Mock
     return { id: crypto.randomUUID(), ...request, slug: request.nombreComercial.toLowerCase(), activa: true } as T
   }
 
+  if (route === 'GET /catalogos/roles') {
+    requireRole(token, ['Admin'])
+    return demoRoles as T
+  }
+
+  if (route === 'GET /clientes') {
+    requireRole(token, ['Admin', 'Despachador'])
+    return clientes as T
+  }
+
+  if (route === 'GET /usuarios') {
+    requireRole(token, ['Admin'])
+    const tipoEmpresa = empresaFromToken(token)
+    return usuariosDemo.filter((usuario) => usuario.tipoEmpresa === tipoEmpresa).map(usuarioResponse) as T
+  }
+
+  if (route === 'POST /usuarios') {
+    requireRole(token, ['Admin'])
+    const request = body as CrearUsuarioRequest
+    const email = request.email.trim().toLowerCase()
+    const tipoEmpresa = empresaFromToken(token)
+    const rol = demoRoles.find((item) => item.id === request.rolId)
+    if (Object.hasOwn(demoUsers, email)) throw new ApiError(409, 'Registro duplicado', 'El email ya está registrado.')
+    if (!rol || !rolCompatible(rol.nombre, tipoEmpresa)) {
+      throw new ApiError(400, 'Datos inválidos', 'El rol no está permitido en esta empresa.', { rolId: ['El rol no está permitido en esta empresa.'] })
+    }
+    const nombreCompleto = [request.primerNombre, request.segundoNombre, request.primerApellido, request.segundoApellido]
+      .filter(Boolean)
+      .join(' ')
+    const usuario: Usuario & { tipoEmpresa: string } = {
+      id: crypto.randomUUID(),
+      rolId: rol.id,
+      rol: rol.nombre,
+      nombreCompleto,
+      primerNombre: request.primerNombre.trim(),
+      segundoNombre: request.segundoNombre?.trim() || null,
+      primerApellido: request.primerApellido.trim(),
+      segundoApellido: request.segundoApellido?.trim() || null,
+      telefono: request.telefono?.trim() || null,
+      email,
+      activo: true,
+      tipoEmpresa,
+    }
+    usuariosDemo.unshift(usuario)
+    demoUsers[email] = { nombreCompleto, rol: rol.nombre, tipoEmpresa: tipoEmpresa as 'Transportista' | 'Contratante' }
+    demoPasswords[email] = request.password
+    return usuarioResponse(usuario) as T
+  }
+
+  const usuarioMatch = url.pathname.match(/^\/usuarios\/([^/]+)(?:\/(desactivar))?$/)
+  if (usuarioMatch) {
+    requireRole(token, ['Admin'])
+    const [, id, accion = ''] = usuarioMatch
+    const tipoEmpresa = empresaFromToken(token)
+    const usuario = usuariosDemo.find((item) => item.id === id && item.tipoEmpresa === tipoEmpresa)
+    if (!usuario) throw new ApiError(404, 'No encontrado', 'El usuario no existe.')
+
+    if (method === 'PUT' && !accion) {
+      const request = body as ActualizarUsuarioRequest
+      const rol = demoRoles.find((item) => item.id === request.rolId)
+      if (!rol || !rolCompatible(rol.nombre, tipoEmpresa)) {
+        throw new ApiError(400, 'Datos inválidos', 'El rol no está permitido en esta empresa.', { rolId: ['El rol no está permitido en esta empresa.'] })
+      }
+      if (usuario.activo && usuario.rol === 'Admin' && rol.nombre !== 'Admin' &&
+        usuariosDemo.filter((item) => item.tipoEmpresa === tipoEmpresa && item.activo && item.rol === 'Admin').length <= 1) {
+        throw new ApiError(409, 'Operación no permitida', 'No se puede quitar el rol Admin al último administrador de la empresa.')
+      }
+      Object.assign(usuario, {
+        primerNombre: request.primerNombre.trim(),
+        segundoNombre: request.segundoNombre?.trim() || null,
+        primerApellido: request.primerApellido.trim(),
+        segundoApellido: request.segundoApellido?.trim() || null,
+        telefono: request.telefono?.trim() || null,
+        rolId: rol.id,
+        rol: rol.nombre,
+        nombreCompleto: [request.primerNombre, request.segundoNombre, request.primerApellido, request.segundoApellido]
+          .filter(Boolean)
+          .join(' '),
+      })
+      demoUsers[usuario.email.toLowerCase()] = {
+        nombreCompleto: usuario.nombreCompleto,
+        rol: usuario.rol,
+        tipoEmpresa: tipoEmpresa as 'Transportista' | 'Contratante',
+      }
+      return usuarioResponse(usuario) as T
+    }
+
+    if (method === 'PATCH' && accion === 'desactivar') {
+      if (usuario.email.toLowerCase() === emailFromToken(token)) {
+        throw new ApiError(409, 'Operación no permitida', 'No puedes desactivar tu propio usuario.')
+      }
+      if (usuario.activo && usuario.rol === 'Admin' &&
+        usuariosDemo.filter((item) => item.tipoEmpresa === tipoEmpresa && item.activo && item.rol === 'Admin').length <= 1) {
+        throw new ApiError(409, 'Operación no permitida', 'No se puede desactivar al último administrador de la empresa.')
+      }
+      usuario.activo = false
+      return usuarioResponse(usuario) as T
+    }
+  }
+
   if (route === 'GET /envios') {
     requireRole(token, ['Admin', 'Despachador', 'Conductor'])
     const estado = params.get('estado')
     return envios
       .filter((item) => puedeVerEnvio(token, item) && (!estado || item.estado === estado))
-      .map(({ origen, destino, ...envio }) => ({
-        ...envio,
-        origenTexto: origen.texto,
-        destinoTexto: destino.texto,
-      })) as T
+      .map(resumenEnvio) as T
+  }
+
+  if (route === 'POST /envios') {
+    requireRole(token, ['Admin', 'Despachador'])
+    const request = body as {
+      clienteId: string
+      origenDireccionId: string
+      destinoDireccionId: string
+      tipoServicio: 'Carga' | 'Grua' | 'Maquinaria'
+      fechaProgramada: string
+      pesoKg: number
+      volumenM3: number | null
+      tarifa: number
+    }
+    const cliente = clientes.find((item) => item.id === request.clienteId)
+    const origen = direcciones.find((item) => item.id === request.origenDireccionId)
+    const destino = direcciones.find((item) => item.id === request.destinoDireccionId)
+    if (!cliente || !origen || !destino) {
+      throw new ApiError(400, 'Referencia inválida', 'Selecciona un cliente y direcciones válidas.')
+    }
+    const envio = {
+      id: crypto.randomUUID(),
+      clienteId: cliente.id,
+      clienteNombre: [cliente.primerNombre, cliente.segundoNombre, cliente.primerApellido, cliente.segundoApellido]
+        .filter(Boolean).join(' '),
+      subastaId: null,
+      origenDireccionId: origen.id,
+      destinoDireccionId: destino.id,
+      vehiculoId: null,
+      conductorId: null,
+      tipoServicio: request.tipoServicio,
+      estado: 'Pendiente' as const,
+      pesoKg: request.pesoKg,
+      volumenM3: request.volumenM3,
+      fechaProgramada: request.fechaProgramada,
+      tarifa: request.tarifa,
+      costoExterno: 0,
+      margen: request.tarifa,
+      origen: { id: origen.id, texto: [origen.ciudadNombre, origen.callePrincipal].join(', '), lat: origen.lat, lng: origen.lng },
+      destino: { id: destino.id, texto: [destino.ciudadNombre, destino.callePrincipal].join(', '), lat: destino.lat, lng: destino.lng },
+      vehiculoPlaca: null,
+      conductorNombre: null,
+    }
+    envios.unshift(envio)
+    return resumenEnvio(envio) as T
+  }
+
+  const seguimientoMatch = url.pathname.match(/^\/envios\/([^/]+)\/seguimiento$/)
+  if (method === 'GET' && seguimientoMatch) {
+    requireRole(token, ['Admin', 'Despachador', 'Conductor'])
+    if (!envios.some((item) => item.id === seguimientoMatch[1] && puedeVerEnvio(token, item))) {
+      throw new ApiError(404, 'No encontrado', 'El envío no existe.')
+    }
+    return [] as T
   }
 
   const envioMatch = url.pathname.match(/^\/envios\/([^/]+)$/)
@@ -92,24 +282,26 @@ export async function mockRequest<T>(path: string, { method, body, token }: Mock
     requireRole(token, ['Admin', 'Despachador', 'Conductor'])
     const found = envios.find((item) => item.id === envioMatch[1] && puedeVerEnvio(token, item))
     if (!found) throw new ApiError(404, 'No encontrado', 'El envío no existe.')
-    return found as T
+    return { ...resumenEnvio(found), origen: found.origen, destino: found.destino } as T
   }
 
   const estadoEnvioMatch = url.pathname.match(/^\/envios\/([^/]+)\/estado$/)
   if (method === 'PATCH' && estadoEnvioMatch) {
-    requireRole(token, ['Conductor'])
+    requireRole(token, ['Admin', 'Despachador', 'Conductor'])
     const envio = envios.find((item) => item.id === estadoEnvioMatch[1] && puedeVerEnvio(token, item))
     if (!envio) throw new ApiError(404, 'No encontrado', 'El envío no existe.')
     const estado = (body as { estado?: unknown } | undefined)?.estado
-    if (estado !== 'EnCurso' && estado !== 'Completado') {
+    if (rolFromToken(token) === 'Conductor' && estado !== 'EnCurso' && estado !== 'Completado') {
       throw new ApiError(403, 'Prohibido', 'El conductor solo puede iniciar o completar el viaje.')
     }
-    if (!((envio.estado === 'Asignado' && estado === 'EnCurso') ||
+    if (!((envio.estado === 'Pendiente' && estado === 'Asignado') ||
+          ((envio.estado === 'Pendiente' || envio.estado === 'Asignado') && estado === 'Cancelado') ||
+          (envio.estado === 'Asignado' && estado === 'EnCurso') ||
           (envio.estado === 'EnCurso' && estado === 'Completado'))) {
       throw new ApiError(409, 'Transición inválida', `No se puede pasar de ${envio.estado} a ${estado}.`)
     }
     envio.estado = estado
-    return envio as T
+    return resumenEnvio(envio) as T
   }
 
   // ---------- Subastas (mismas reglas que SubastasController / SubastaPujaService) ----------
@@ -252,11 +444,19 @@ export async function mockRequest<T>(path: string, { method, body, token }: Mock
     verificarLicenciaMock(request.licencia)
     const { primerNombre, segundoNombre, primerApellido, segundoApellido, telefono, licencia, venceLicencia, tipoConductor } = request
     const nuevo: Conductor = {
-      primerNombre, segundoNombre, primerApellido, segundoApellido, telefono, licencia, venceLicencia, tipoConductor,
+      primerNombre, segundoNombre, primerApellido, segundoApellido, telefono, licencia: licencia.trim(), venceLicencia, tipoConductor,
       id: crypto.randomUUID(), nombreCompleto: nombreConductor(request), estado: 'Activo',
       email: tipoConductor === 'Interno' ? request.email : null, tieneAcceso: tipoConductor === 'Interno',
     }
     conductores.push(nuevo)
+    if (nuevo.email) {
+      if (request.password) demoPasswords[nuevo.email.toLowerCase()] = request.password
+      demoUsers[nuevo.email.toLowerCase()] = {
+        nombreCompleto: nuevo.nombreCompleto,
+        rol: 'Conductor',
+        tipoEmpresa: 'Transportista',
+      }
+    }
     return nuevo as T
   }
   const conductorMatch = url.pathname.match(/^\/conductores\/([^/]+)(\/asignaciones)?$/)
@@ -275,7 +475,7 @@ export async function mockRequest<T>(path: string, { method, body, token }: Mock
     if (!historial) {
       const request = body as ActualizarConductorRequest
       verificarLicenciaMock(request.licencia, id)
-      Object.assign(conductor, request, { nombreCompleto: nombreConductor(request) })
+      Object.assign(conductor, request, { licencia: request.licencia.trim(), nombreCompleto: nombreConductor(request) })
       return conductor as T
     }
   }
@@ -472,7 +672,10 @@ function toAbierta(subasta: Subasta): SubastaAbierta {
 // ---------- Ayudas de vehículos ----------
 
 function puedeVerConductorMock(token: string | undefined, id: string) {
-  return rolFromToken(token) !== 'Conductor' || token?.split('.')[3] === id
+  if (rolFromToken(token) !== 'Conductor') return true
+  const identidad = token?.split('.').slice(3).join('.') ?? ''
+  if (identidad.includes(':')) return identidad.split(':')[1] === id
+  return identidad === id || conductores.some((c) => c.id === id && c.email?.toLowerCase() === emailFromToken(token))
 }
 
 function verificarLicenciaMock(licencia: string, exceptId?: string) {

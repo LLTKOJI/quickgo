@@ -11,7 +11,7 @@ import { useMonedas, useTiposVehiculo } from '@/features/subastas/api/subastas.q
 import { listarRoles } from '@/features/usuarios/api/usuarios.api'
 import { ApiError } from '@/lib/http'
 import { getSession } from '@/lib/session'
-import { useCiudades, useDepartamentos, usePaises } from '../api/catalogos.queries'
+import { useCiudades, useDepartamentos, usePaises, useResumenGeografia } from '../api/catalogos.queries'
 
 interface TablaCatalogoProps<T> {
   titulo: string
@@ -60,10 +60,14 @@ function TablaCatalogo<T>({ titulo, resultado, columnas, clave, celdas, indicaci
   )
 }
 
+const numero = new Intl.NumberFormat('es-HN', { maximumFractionDigits: 2 })
+
 export function CatalogosPage() {
   const [paisId, setPaisId] = useState('')
   const [departamentoId, setDepartamentoId] = useState('')
   const paises = usePaises()
+  const paisSeleccionadoId = paisId || paises.data?.[0]?.id || ''
+  const geografia = useResumenGeografia(paisSeleccionadoId)
   const departamentos = useDepartamentos(paisId)
   const ciudades = useCiudades(departamentoId)
   const monedas = useMonedas()
@@ -89,7 +93,7 @@ export function CatalogosPage() {
             <SelectField
               label="País"
               placeholder="Selecciona un país"
-              value={paisId}
+              value={paisSeleccionadoId}
               disabled={!paises.data?.length}
               onChange={(event) => {
                 setPaisId(event.target.value)
@@ -110,6 +114,31 @@ export function CatalogosPage() {
               ))}
             </SelectField>
           </div>
+          {paises.isSuccess && paises.data.length > 0 && (
+            geografia.isError ? (
+              <div className="px-6 pb-6">
+                <Alert tone="error" title="No pudimos cargar la geografía del país">
+                  {geografia.error instanceof ApiError ? geografia.error.message : 'Intentelo de nuevo.'}
+                </Alert>
+              </div>
+            ) : geografia.isPending ? (
+              <div className="flex flex-col gap-2 px-6 pb-6">
+                <Skeleton className="h-4 w-full" />
+                <Skeleton className="h-4 w-full" />
+              </div>
+            ) : (
+              <div className="flex flex-col divide-y divide-linea px-6 pb-6">
+                <div className="flex items-center justify-between gap-4 py-4 text-label">
+                  <span>Departamentos</span>
+                  <span className="font-mono">{numero.format(geografia.data.totalDepartamentos)}</span>
+                </div>
+                <div className="flex items-center justify-between gap-4 py-4 text-label">
+                  <span>Ciudades y municipios</span>
+                  <span className="font-mono">{numero.format(geografia.data.totalCiudades)}</span>
+                </div>
+              </div>
+            )
+          )}
         </Card>
         <div className="grid items-start gap-4 lg:grid-cols-3">
           <TablaCatalogo
@@ -120,7 +149,7 @@ export function CatalogosPage() {
             celdas={(pais) => [pais.nombre, pais.codigoIso]}
           />
           <TablaCatalogo
-            titulo="Departamentos"
+            titulo="Departamentos del país"
             resultado={departamentos}
             indicacion={paisId ? undefined : 'Selecciona un país.'}
             columnas={['Departamento']}

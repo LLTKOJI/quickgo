@@ -1,5 +1,20 @@
 import { api, query } from '@/lib/api'
 import type { Asignacion } from '@/features/vehiculos/types'
+import { ApiError } from '@/lib/http'
+import type { LicenciaPorVencer } from '../types'
+
+export function extraerMensajeError(error: unknown): string {
+  if (error instanceof ApiError) {
+    if (error.status === 404 && /^not found$/i.test(error.message)) return 'No encontramos este conductor.'
+    if (error.status === 403) return 'Tu rol no tiene permiso para esta acción.'
+    return error.message
+  }
+  return 'Ocurrió un error inesperado. Inténtalo de nuevo.'
+}
+
+export function listarLicenciasPorVencer(dias = 30) {
+  return api<LicenciaPorVencer[]>(`/conductores/licencias-por-vencer${query({ dias })}`)
+}
 
 export type EstadoConductor = 'Activo' | 'Inactivo'
 export type TipoConductor = 'Interno' | 'Externo'

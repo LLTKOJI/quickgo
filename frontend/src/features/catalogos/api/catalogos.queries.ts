@@ -1,5 +1,6 @@
 import { useQuery } from '@tanstack/react-query'
 import { api, query } from '@/lib/api'
+import { obtenerResumenGeografia } from './catalogos.api'
 
 interface Pais {
   id: string
@@ -44,6 +45,15 @@ export function useCiudades(departamentoId: string) {
     queryKey: ['catalogos', 'ciudades', departamentoId],
     queryFn: ({ signal }) => api<Ciudad[]>(`/catalogos/ciudades${query({ departamentoId })}`, { signal }),
     enabled: Boolean(departamentoId),
+    staleTime: CATALOGO,
+  })
+}
+
+export function useResumenGeografia(paisId: string) {
+  return useQuery({
+    queryKey: ['catalogos', 'geografia-resumen', paisId],
+    queryFn: () => obtenerResumenGeografia(paisId),
+    enabled: Boolean(paisId),
     staleTime: CATALOGO,
   })
 }

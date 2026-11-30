@@ -13,7 +13,7 @@ const baseSchema = z.object({
   telefono: z.string().trim().max(30, 'El teléfono no puede tener más de 30 caracteres.'),
   email: z.string().trim().max(150, 'El email no puede tener más de 150 caracteres.'),
   password: z.string(),
-  rolId: z.string().min(1, 'Selecciona un rol.'),
+  rolId: z.guid('Selecciona un rol.'),
 })
 
 export const usuarioSchema = (editar: boolean) =>

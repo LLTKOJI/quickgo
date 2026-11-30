@@ -1,133 +1,164 @@
-import { useQuery } from '@tanstack/react-query'
-import { ArrowLeft, Truck } from 'lucide-react'
 import { Link, useLocation, useParams } from 'react-router'
+import { ArrowLeft, CalendarDays, IdCard, Mail, Phone, Truck, UserRound } from 'lucide-react'
 import { Alert } from '@/components/ui/Alert'
-import { Button, ButtonLink } from '@/components/ui/Button'
+import { ButtonLink } from '@/components/ui/Button'
 import { Card, CardHeader } from '@/components/ui/Card'
 import { PageHeader } from '@/components/ui/PageHeader'
 import { Skeleton } from '@/components/ui/Skeleton'
-import { StatusChip } from '@/components/ui/StatusChip'
-import { vehiculosKeys } from '@/features/vehiculos/api/vehiculos.queries'
-import { conductorDetalleKey, listarAsignacionesConductor, obtenerConductor } from '../api/conductores.api'
+import { StatusChip, type StatusTone } from '@/components/ui/StatusChip'
+import { extraerMensajeError } from '../api/conductores.api'
+import { useAsignacionesConductor, useConductor } from '../api/conductores.queries'
+import type { EstadoConductor } from '../types'
 
-const fechaLicencia = new Intl.DateTimeFormat('es-HN', { dateStyle: 'long', timeZone: 'UTC' })
-const fechaHora = new Intl.DateTimeFormat('es-HN', { dateStyle: 'medium', timeStyle: 'short' })
+const fecha = (iso: string) => {
+  const [year, month, day] = iso.split('-').map(Number)
+  return new Intl.DateTimeFormat('es-HN', { day: '2-digit', month: 'long', year: 'numeric' }).format(
+    new Date(year, month - 1, day),
+  )
+}
 
+const fechaHora = (iso: string) =>
+  new Intl.DateTimeFormat('es-HN', { dateStyle: 'medium', timeStyle: 'short' }).format(new Date(iso))
+
+const tonoEstado: Record<EstadoConductor, StatusTone> = { Activo: 'entregado', Inactivo: 'neutro' }
+
+/** /conductores/{id} — perfil e historial de asignaciones. */
 export function ConductorDetallePage() {
   const { id = '' } = useParams()
   const { state } = useLocation()
-  const conductor = useQuery({
-    queryKey: conductorDetalleKey(id),
-    queryFn: () => obtenerConductor(id),
-  })
-  const asignaciones = useQuery({
-    // Las asignaciones y la placa pueden cambiar al editar vehículos.
-    queryKey: [...vehiculosKeys.all, 'asignaciones-conductor', id],
-    queryFn: () => listarAsignacionesConductor(id),
-    enabled: conductor.isSuccess,
-  })
+  const conductor = useConductor(id)
+  const asignaciones = useAsignacionesConductor(id)
 
-  const { data: item, isError, isPending } = conductor
-  const vence = item?.venceLicencia ? new Date(item.venceLicencia) : null
-  const vencida = !!item?.venceLicencia && item.venceLicencia < new Date().toISOString().slice(0, 10)
+  if (conductor.isPending) {
+    return (
+      <>
+        <Skeleton className="h-10 w-32" />
+        <Skeleton className="h-24 w-full" />
+        <Skeleton className="h-64 w-full" />
+      </>
+    )
+  }
+
+  if (conductor.isError) {
+    return (
+      <>
+        <ButtonLink to="/conductores" variant="ghost" className="h-10 w-fit px-3 text-label">
+          <ArrowLeft aria-hidden className="size-4" /> Conductores
+        </ButtonLink>
+        <Alert tone="error" title="No pudimos cargar el conductor">
+          {extraerMensajeError(conductor.error)}
+        </Alert>
+      </>
+    )
+  }
+
+  const item = conductor.data
+  const vencida = item.venceLicencia < new Date().toLocaleDateString('sv-SE')
 
   return (
     <>
-      <ButtonLink to="/conductores" variant="ghost" className="w-fit">
-        <ArrowLeft aria-hidden className="size-4" /> Conductores
-      </ButtonLink>
-      {isPending ? (
-        <div role="status">
-          <span className="sr-only">Cargando conductor…</span>
-          <Skeleton className="h-24 w-full" />
-        </div>
-      ) : isError ? (
-        <div className="flex flex-col items-start gap-4">
-          <Alert tone="error" title="No pudimos cargar el conductor">{conductor.error.message}</Alert>
-          <Button variant="secondary" onClick={() => void conductor.refetch()}>Reintentar</Button>
-        </div>
-      ) : (
-        <>
-          <PageHeader
-            eyebrow="Flota · Conductor"
-            title={item.nombreCompleto}
-            description="Consulta la licencia y el historial de asignaciones de vehículos."
-            actions={<StatusChip tone={item.estado === 'Activo' ? 'entregado' : 'neutro'} label={item.estado} />}
-          />
-          {state?.creado && <Alert tone="success">Conductor registrado.</Alert>}
-          <Card>
-            <CardHeader title="Información del conductor" />
-            <dl className="grid gap-6 p-6 sm:grid-cols-2 xl:grid-cols-3">
-              <div>
-                <dt className="text-label text-asfalto-3">Tipo de conductor</dt>
-                <dd className="font-medium">{item.tipoConductor}</dd>
-              </div>
-              <div>
-                <dt className="text-label text-asfalto-3">Teléfono</dt>
-                <dd className="font-medium">{item.telefono || 'No registrado'}</dd>
-              </div>
-              <div>
-                <dt className="text-label text-asfalto-3">Correo electrónico</dt>
-                <dd className="font-medium wrap-anywhere">{item.email || 'No registrado'}</dd>
-              </div>
-              <div>
-                <dt className="text-label text-asfalto-3">Licencia</dt>
-                <dd className="font-mono font-medium">{item.licencia || 'No registrada'}</dd>
-              </div>
-              <div>
-                <dt className="text-label text-asfalto-3">Vencimiento de la licencia</dt>
-                <dd className={vencida ? 'font-medium text-alerta' : 'font-medium'}>
-                  {vence ? <time dateTime={item.venceLicencia}>{fechaLicencia.format(vence)}</time> : 'No registrado'}
-                  {vencida && ' · vencida'}
-                </dd>
-              </div>
-              <div>
-                <dt className="text-label text-asfalto-3">Acceso al sistema</dt>
-                <dd className="font-medium">{item.tieneAcceso ? 'Habilitado' : 'Sin acceso'}</dd>
-              </div>
-            </dl>
-          </Card>
+      <div className="flex flex-col gap-4">
+        <ButtonLink to="/conductores" variant="ghost" className="h-10 w-fit px-3 text-label">
+          <ArrowLeft aria-hidden className="size-4" /> Conductores
+        </ButtonLink>
+        <PageHeader
+          eyebrow="Flota · Conductor"
+          title={item.nombreCompleto}
+          description="Información del conductor y vehículos que tiene o tuvo asignados."
+          actions={<StatusChip tone={tonoEstado[item.estado]} label={item.estado} />}
+        />
+      </div>
 
-          <Card>
-            <CardHeader title="Historial de vehículos" description="Asignaciones vigentes y finalizadas." />
-            {asignaciones.isPending ? (
-              <div role="status" className="p-6">
-                <span className="sr-only">Cargando asignaciones…</span>
-                <Skeleton className="h-16 w-full" />
+      {state?.creado && <Alert tone="success">Conductor registrado.</Alert>}
+      <Card>
+        <CardHeader title="Información del conductor" />
+        <dl className="grid gap-6 p-6 sm:grid-cols-2 xl:grid-cols-3">
+          <div className="flex items-start gap-3">
+            <UserRound aria-hidden className="mt-1 size-5 text-asfalto-3" />
+            <div>
+              <dt className="text-label text-asfalto-3">Tipo</dt>
+              <dd className="font-medium text-asfalto">{item.tipoConductor}</dd>
+            </div>
+          </div>
+          <div className="flex items-start gap-3">
+            <Phone aria-hidden className="mt-1 size-5 text-asfalto-3" />
+            <div>
+              <dt className="text-label text-asfalto-3">Teléfono</dt>
+              <dd className="font-medium text-asfalto">{item.telefono ?? 'No registrado'}</dd>
+            </div>
+          </div>
+          <div className="flex items-start gap-3">
+            <Mail aria-hidden className="mt-1 size-5 text-asfalto-3" />
+            <div>
+              <dt className="text-label text-asfalto-3">Email</dt>
+              <dd className="font-medium text-asfalto">{item.email ?? 'No registrado'}</dd>
+            </div>
+          </div>
+          <div className="flex items-start gap-3">
+            <IdCard aria-hidden className="mt-1 size-5 text-asfalto-3" />
+            <div>
+              <dt className="text-label text-asfalto-3">Licencia</dt>
+              <dd className="font-mono font-medium text-asfalto">{item.licencia}</dd>
+            </div>
+          </div>
+          <div className="flex items-start gap-3">
+            <CalendarDays aria-hidden className="mt-1 size-5 text-asfalto-3" />
+            <div>
+              <dt className="text-label text-asfalto-3">Vencimiento de licencia</dt>
+              <dd className={`font-medium ${vencida ? 'text-alerta' : 'text-asfalto'}`}>
+                {fecha(item.venceLicencia)}{vencida ? ' · vencida' : ''}
+              </dd>
+            </div>
+          </div>
+          <div>
+            <dt className="text-label text-asfalto-3">Acceso al sistema</dt>
+            <dd className="font-medium text-asfalto">{item.tieneAcceso ? 'Habilitado' : 'No tiene acceso'}</dd>
+          </div>
+        </dl>
+      </Card>
+
+      <Card>
+        <CardHeader title="Historial de vehículos" description="Asignaciones actuales y anteriores de este conductor." />
+        {asignaciones.isError ? (
+          <div className="p-6">
+            <Alert tone="error">{extraerMensajeError(asignaciones.error)}</Alert>
+          </div>
+        ) : asignaciones.isPending ? (
+          <div className="flex flex-col gap-4 p-6">
+            <Skeleton className="h-10 w-full" />
+            <Skeleton className="h-10 w-full" />
+          </div>
+        ) : asignaciones.data.length === 0 ? (
+          <div className="flex flex-col items-center gap-3 px-6 py-12 text-center">
+            <Truck aria-hidden className="size-7 text-asfalto-3" />
+            <p className="text-label text-asfalto-3">Este conductor aún no tiene asignaciones.</p>
+          </div>
+        ) : (
+          <div className="divide-y divide-linea">
+            {asignaciones.data.map((asignacion) => (
+              <div key={asignacion.id} className="flex flex-wrap items-center justify-between gap-3 px-6 py-4">
+                <div className="flex flex-col gap-1">
+                  <Link to={`/vehiculos/${asignacion.vehiculoId}`} className="font-mono font-semibold text-asfalto hover:underline">
+                    {asignacion.placa}
+                  </Link>
+                  <span className="text-label text-asfalto-3">
+                    Desde {fechaHora(asignacion.fechaInicio)}
+                    {asignacion.fechaFin ? ` · hasta ${fechaHora(asignacion.fechaFin)}` : ''}
+                  </span>
+                </div>
+                <StatusChip
+                  tone={asignacion.vigente ? 'entregado' : 'neutro'}
+                  label={asignacion.vigente ? 'Vigente' : 'Finalizada'}
+                />
               </div>
-            ) : asignaciones.isError ? (
-              <div className="flex flex-col items-start gap-4 p-6">
-                <Alert tone="error" title="No pudimos cargar las asignaciones">{asignaciones.error.message}</Alert>
-                <Button variant="secondary" onClick={() => void asignaciones.refetch()}>Reintentar</Button>
-              </div>
-            ) : asignaciones.data.length === 0 ? (
-              <div className="flex flex-col items-center gap-3 px-6 py-12 text-center text-asfalto-3">
-                <Truck aria-hidden className="size-7" />
-                <p>Este conductor aún no tiene asignaciones.</p>
-              </div>
-            ) : (
-              <ul className="divide-y divide-linea">
-                {asignaciones.data.map((asignacion) => (
-                  <li key={asignacion.id} className="flex flex-wrap items-center justify-between gap-3 px-6 py-4">
-                    <div className="flex flex-col gap-1">
-                      <Link to={`/vehiculos/${asignacion.vehiculoId}`} className="font-mono font-semibold text-asfalto underline underline-offset-2">
-                        {asignacion.placa}
-                      </Link>
-                      <span className="text-label text-asfalto-3">
-                        Desde <time dateTime={asignacion.fechaInicio}>{fechaHora.format(new Date(asignacion.fechaInicio))}</time>
-                        {asignacion.fechaFin && (
-                          <> · hasta <time dateTime={asignacion.fechaFin}>{fechaHora.format(new Date(asignacion.fechaFin))}</time></>
-                        )}
-                      </span>
-                    </div>
-                    <StatusChip tone={asignacion.vigente ? 'entregado' : 'neutro'} label={asignacion.vigente ? 'Vigente' : 'Finalizada'} />
-                  </li>
-                ))}
-              </ul>
-            )}
-          </Card>
-        </>
-      )}
+            ))}
+          </div>
+        )}
+      </Card>
+
+      <ButtonLink to="/conductores" variant="secondary" className="w-fit">
+        Volver a conductores
+      </ButtonLink>
     </>
   )
 }

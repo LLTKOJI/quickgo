@@ -9,7 +9,7 @@ const values = {
   telefono: ' ',
   email: 'ana@example.com',
   password: 'clave1234',
-  rolId: 'rol-admin',
+  rolId: '00000000-0000-0000-0000-000000000001',
 }
 
 describe('usuarioSchema (espejo de CrearUsuarioRequest y ActualizarUsuarioRequest)', () => {
@@ -20,7 +20,7 @@ describe('usuarioSchema (espejo de CrearUsuarioRequest y ActualizarUsuarioReques
       primerApellido: 'López',
       telefono: '',
       email: 'ana@example.com',
-      rolId: 'rol-admin',
+      rolId: '00000000-0000-0000-0000-000000000001',
     })
   })
 
@@ -37,6 +37,7 @@ describe('usuarioSchema (espejo de CrearUsuarioRequest y ActualizarUsuarioReques
   })
 
   it('requiere rol y email válidos para crear', () => {
+    expect(usuarioSchema(false).safeParse({ ...values, rolId: 'rol-admin' }).success).toBe(false)
     expect(usuarioSchema(false).safeParse({ ...values, rolId: '' }).success).toBe(false)
     expect(usuarioSchema(false).safeParse({ ...values, email: 'no-es-email' }).success).toBe(false)
   })

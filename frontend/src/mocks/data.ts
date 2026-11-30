@@ -1,5 +1,6 @@
 import type { EnvioDetalle } from '@/features/envios/types'
 import type { Conductor } from '@/features/conductores/api/conductores.api'
+import type { Rol, Usuario } from '@/features/usuarios/types'
 import type { LoginResponse } from '@/features/login/types'
 import type {
   DireccionOpcion,
@@ -23,6 +24,58 @@ export const demoUsers: Record<string, Omit<LoginResponse, 'token' | 'expiraEn'>
   'conductor@quickgo.demo': { nombreCompleto: 'Marco Antonio Castillo', rol: 'Conductor', tipoEmpresa: 'Transportista' },
   'cliente@quickgo.demo': { nombreCompleto: 'Agro Insumos Honduras', rol: 'Contratante', tipoEmpresa: 'Contratante' },
 }
+
+export const demoRoles: Rol[] = [
+  { id: '7f000000-0000-4000-8000-000000000001', nombre: 'Admin', descripcion: 'Administrador de la empresa' },
+  { id: '7f000000-0000-4000-8000-000000000002', nombre: 'Despachador', descripcion: 'Gestiona la operación' },
+  { id: '7f000000-0000-4000-8000-000000000003', nombre: 'Conductor', descripcion: 'Acceso de conductor' },
+  { id: '7f000000-0000-4000-8000-000000000004', nombre: 'Contratante', descripcion: 'Gestiona envíos y subastas' },
+]
+
+export const usuariosDemo: Array<Usuario & { tipoEmpresa: string }> = [
+  {
+    id: '7f000000-0000-4000-8000-000000000011',
+    rolId: demoRoles[0].id,
+    rol: 'Admin',
+    nombreCompleto: 'Admin Demo',
+    primerNombre: 'Admin',
+    segundoNombre: null,
+    primerApellido: 'Demo',
+    segundoApellido: null,
+    telefono: null,
+    email: 'admin@quickgo.demo',
+    activo: true,
+    tipoEmpresa: 'Transportista',
+  },
+  {
+    id: '7f000000-0000-4000-8000-000000000012',
+    rolId: demoRoles[1].id,
+    rol: 'Despachador',
+    nombreCompleto: 'Laura Sánchez',
+    primerNombre: 'Laura',
+    segundoNombre: null,
+    primerApellido: 'Sánchez',
+    segundoApellido: null,
+    telefono: null,
+    email: 'despacho@quickgo.demo',
+    activo: true,
+    tipoEmpresa: 'Transportista',
+  },
+  {
+    id: '7f000000-0000-4000-8000-000000000013',
+    rolId: demoRoles[2].id,
+    rol: 'Conductor',
+    nombreCompleto: 'Marco Antonio Castillo',
+    primerNombre: 'Marco',
+    segundoNombre: 'Antonio',
+    primerApellido: 'Castillo',
+    segundoApellido: null,
+    telefono: null,
+    email: 'conductor@quickgo.demo',
+    activo: true,
+    tipoEmpresa: 'Transportista',
+  },
+]
 
 const dir = (id: string, texto: string, lat: number, lng: number) => ({ id, texto, lat, lng })
 const SPS = dir('d-sps', 'San Pedro Sula', 15.50, -88.03)
@@ -178,8 +231,8 @@ const direccion = (base: typeof SPS, callePrincipal: string, coloniaSector: stri
   numeroExterior: null,
   coloniaSector,
   referencia: null,
-  lat: 0,
-  lng: 0,
+  lat: base.lat,
+  lng: base.lng,
 })
 
 /** Direcciones de la empresa cliente (Agro Insumos). */
@@ -190,6 +243,23 @@ export const direcciones: DireccionOpcion[] = [
   direccion(CMY, 'Bodega Comayagua, CA-5 km 82', null),
   direccion(CHO, 'Bodega sur, salida a San Marcos', null),
   direccion(LCE, 'Almacén La Ceiba, 1 avenida', 'Barrio El Centro'),
+]
+
+export const clientes = [
+  {
+    id: 'c-1',
+    primerNombre: 'Agro Insumos',
+    segundoNombre: null,
+    primerApellido: 'Honduras S.A.',
+    segundoApellido: null,
+  },
+  {
+    id: 'c-2',
+    primerNombre: 'Importadora',
+    segundoNombre: null,
+    primerApellido: 'del Caribe',
+    segundoApellido: null,
+  },
 ]
 
 const conductoresDemo: [string, string, string | null, string, Conductor['tipoConductor']][] = [
@@ -207,12 +277,12 @@ export const conductores: Conductor[] = conductoresDemo.map(([id, primerNombre, 
   segundoApellido: null,
   nombreCompleto: [primerNombre, segundoNombre, primerApellido].filter(Boolean).join(' '),
   telefono: null,
-  email: null,
+  email: id === 'k-mc' ? 'conductor@quickgo.demo' : null,
   tipoConductor,
   licencia: `0801-1990-0000${index}`,
   venceLicencia: days(index === 0 ? 15 : 400),
   estado: 'Activo',
-  tieneAcceso: false,
+  tieneAcceso: id === 'k-mc',
 }))
 
 function subasta(
