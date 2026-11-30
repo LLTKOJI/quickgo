@@ -1,5 +1,6 @@
 import { createBrowserRouter, Navigate } from 'react-router'
 import { DashboardPage } from '@/features/dashboard'
+import { CatalogosPage } from '@/features/catalogos/components/CatalogosPage'
 import { ConductorDetallePage, ConductorNuevoPage, ConductoresPage } from '@/features/conductores'
 import { UsuariosPage } from '@/features/usuarios'
 import { ContactosPage } from '@/features/contactos'
@@ -173,6 +174,14 @@ export const router = createBrowserRouter([
     ),
     children: [
       { path: '/panel', element: <DashboardPage /> },
+      {
+        path: '/catalogos',
+        element: (
+          <RequireRole roles={['Admin']}>
+            <CatalogosPage />
+          </RequireRole>
+        ),
+      },
       ...subastasRoutes,
       ...vehiculosRoutes,
       ...conductoresRoutes,
