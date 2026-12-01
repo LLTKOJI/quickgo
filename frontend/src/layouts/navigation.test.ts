@@ -9,6 +9,7 @@ describe('navigationFor', () => {
 
     expect(operationItems?.slice(0, 2).map((item) => item.label)).toEqual(['Panel', 'Publicar carga'])
     expect(items.find((item) => item.label === 'Publicar carga')?.path).toBe('/subastas/nueva')
+    expect(items.map((item) => item.path)).toContain('/direcciones')
     expect(items.map((item) => item.path)).toContain('/contactos')
     expect(items.map((item) => item.path)).toContain('/mi-empresa')
     expect(items.map((item) => item.path)).not.toContain('/facturas')
@@ -25,6 +26,7 @@ describe('navigationFor', () => {
     expect(items.map((item) => item.path)).toContain('/cotizaciones')
     expect(items.map((item) => item.path)).toContain('/facturas')
     expect(items.map((item) => item.path)).not.toContain('/subastas/nueva')
+    expect(items.map((item) => item.path)).not.toContain('/direcciones')
     expect(items.map((item) => item.path)).not.toContain('/contactos')
     expect(items.map((item) => item.path)).not.toContain('/mi-empresa')
   })
