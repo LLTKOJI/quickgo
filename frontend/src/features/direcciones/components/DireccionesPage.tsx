@@ -1,4 +1,5 @@
 import { useMemo, useState } from 'react'
+import { Navigate } from 'react-router'
 import { MapPin, Pencil, Plus, Search } from 'lucide-react'
 import { Alert } from '@/components/ui/Alert'
 import { Button } from '@/components/ui/Button'
@@ -8,8 +9,6 @@ import { Skeleton } from '@/components/ui/Skeleton'
 import { Table, TableBody, TableCell, TableHead, TableHeaderCell, TableRow } from '@/components/ui/Table'
 import { TextField } from '@/components/ui/TextField'
 import { getSession } from '@/lib/session'
-import { NAV_ITEMS } from '@/layouts/navigation'
-import { PlaceholderPage } from '@/layouts/PlaceholderPage'
 import { extraerMensajeError } from '../api/direcciones.api'
 import { useDirecciones } from '../api/direcciones.queries'
 import { DireccionFormDialog } from './DireccionFormDialog'
@@ -34,8 +33,7 @@ export function DireccionesPage() {
   }, [busqueda, lista])
 
   if (session?.tipoEmpresa !== 'Contratante') {
-    const item = NAV_ITEMS.find((navItem) => navItem.path === '/direcciones')
-    return item ? <PlaceholderPage item={item} /> : null
+    return <Navigate to="/panel" replace />
   }
 
   const abrirCrear = () => {

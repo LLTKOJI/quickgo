@@ -54,7 +54,7 @@ export const NAVIGATION: NavGroup[] = [
     items: [
       { label: 'Vehículos', path: '/vehiculos', icon: Truck, roles: OPERACION, tipoEmpresa: TRANSPORTISTA },
       { label: 'Conductores', path: '/conductores', icon: IdCard, roles: GESTION, tipoEmpresa: TRANSPORTISTA },
-      { label: 'Usuarios', path: '/usuarios', icon: Users, roles: ['Admin'] },
+      { label: 'Usuarios', path: '/usuarios', icon: Users, roles: ['Admin'], tipoEmpresa: TRANSPORTISTA },
     ],
   },
   {
