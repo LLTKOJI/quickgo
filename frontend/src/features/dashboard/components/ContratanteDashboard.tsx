@@ -9,7 +9,7 @@ export function ContratanteDashboard() {
   const subastas = useMisSubastas()
   const lista = subastas.data ?? []
   const abiertas = resumenSubastasAbiertas(lista)
-  const adjudicadas = lista.filter((s) => s.estado === 'Adjudicada').length
+  const adjudicadas = lista.filter((s) => s.estado === 'Adjudicada' && s.envioId).length
   const vencidas = lista.filter((s) => s.estado === 'Vencida').length
   const estado = { isLoading: subastas.isPending, isError: subastas.isError, to: '/subastas' }
 
@@ -42,7 +42,7 @@ export function ContratanteDashboard() {
 
   return (
     <>
-      <section aria-label="Indicadores" className="grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
+      <section aria-label="Indicadores" aria-busy={subastas.isPending} className="grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
         {kpis.map((kpi) => (
           <KpiCard key={kpi.label} {...kpi} />
         ))}

@@ -64,7 +64,7 @@ export function SubastaDetallePage() {
   const abierta = s.estado === 'Abierta'
   const ofertas = ordenarPujas<PujaDetalle>(pujas.data ?? [])
   const activas = ofertas.filter((p) => p.estado === 'Activa')
-  const mejor = activas[0]
+  const mejor = ofertas.find((p) => p.estado === 'Activa' || p.estado === 'Ganadora')
   const ahorro = mejor ? s.precioMaximo - mejor.monto : 0
   const origen = direcciones.data?.find((d) => d.id === s.origenDireccionId)
   const destino = direcciones.data?.find((d) => d.id === s.destinoDireccionId)
