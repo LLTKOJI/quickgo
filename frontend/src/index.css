@@ -2,6 +2,7 @@
 @tailwind components;
 @tailwind utilities;
 @import 'tailwindcss';
+@custom-variant dark (&:where(.dark, .dark *));
 
 @layer base {
   body {
@@ -94,17 +95,15 @@
  * tokens inversos (papel/linea). asfalto-3 solo es válido sobre superficies
  * claras (papel/blanco), por eso no se aplica dentro de una fila oscura.
  */
-@media (prefers-color-scheme: dark) {
-  :is([class~='dark:bg-asfalto'], [class~='dark:bg-asfalto-2']) {
-    color: var(--color-papel);
-  }
+.dark :is([class~='dark:bg-asfalto'], [class~='dark:bg-asfalto-2']) {
+  color: var(--color-papel);
+}
 
-  :is([class~='dark:bg-asfalto'], [class~='dark:bg-asfalto-2']) tbody td.text-asfalto {
-    color: var(--color-papel);
-  }
+.dark :is([class~='dark:bg-asfalto'], [class~='dark:bg-asfalto-2']) tbody td.text-asfalto {
+  color: var(--color-papel);
+}
 
-  :is([class~='dark:bg-asfalto'], [class~='dark:bg-asfalto-2']) tbody .text-asfalto-3,
-  :is([class~='dark:bg-asfalto'], [class~='dark:bg-asfalto-2']) > .text-asfalto-3 {
-    color: var(--color-linea);
-  }
+.dark :is([class~='dark:bg-asfalto'], [class~='dark:bg-asfalto-2']) tbody .text-asfalto-3,
+.dark :is([class~='dark:bg-asfalto'], [class~='dark:bg-asfalto-2']) > .text-asfalto-3 {
+  color: var(--color-linea);
 }
