@@ -22,6 +22,8 @@ public interface IEnvioRepository
 
     Task<Cotizacion> AddCotizacionAsync(Cotizacion cotizacion, CancellationToken ct = default);
     Task<List<Cotizacion>> ListarCotizacionesAsync(Guid empresaId, Guid envioId, CancellationToken ct = default);
+    Task<(List<CotizacionListadoItemResponse> Items, int Total)> ListarCotizacionesGlobalAsync(
+        Guid empresaId, EstadoCotizacion? estado, int pagina, int tamanoPagina, CancellationToken ct = default);
     Task<Cotizacion?> GetCotizacionAsync(Guid empresaId, Guid envioId, Guid cotizacionId, CancellationToken ct = default);
     Task AceptarCotizacionAsync(Envio envio, Cotizacion aceptada, List<Cotizacion> cotizaciones, CancellationToken ct = default);
 

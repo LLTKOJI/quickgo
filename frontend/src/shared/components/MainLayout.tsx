@@ -1,6 +1,6 @@
 import { Outlet, Link, useLocation } from 'react-router';
 import { Package, Truck, Map, Gavel, Sun, Moon, LogOut } from 'lucide-react';
-import { useTheme } from '../context/ThemeContext';
+import { useTheme } from '../context/useTheme';
 
 export default function MainLayout() {
   const { theme, toggleTheme } = useTheme();
@@ -25,7 +25,7 @@ export default function MainLayout() {
         </div>
 
         <nav className="flex-1 p-4 space-y-2">
-          <p className="text-xs text-gray-400 font-semibold mb-4 tracking-wider">OPERACIÓN</p>
+          <p className="text-xs text-linea/60 font-semibold mb-4 tracking-wider">OPERACIÓN</p>
           {menuItems.map((item) => (
             <Link
               key={item.path}
@@ -33,7 +33,7 @@ export default function MainLayout() {
               className={`flex items-center gap-3 px-4 py-3 rounded-lg transition-colors ${
                 location.pathname.startsWith(item.path) 
                   ? 'bg-asfalto text-ambar font-medium' 
-                  : 'hover:bg-asfalto-2/50 text-gray-300'
+                  : 'hover:bg-asfalto-2/50 text-linea/80'
               }`}
             >
               {item.icon}
@@ -44,7 +44,7 @@ export default function MainLayout() {
 
         {/* BOTÓN MODO OSCURO Y SALIR */}
         <div className="p-4 border-t border-asfalto flex justify-between items-center">
-          <button onClick={toggleTheme} className="p-2 hover:bg-asfalto rounded-lg text-gray-300">
+          <button onClick={toggleTheme} className="p-2 hover:bg-asfalto rounded-lg text-linea/80">
             {theme === 'light' ? <Moon size={20} /> : <Sun size={20} />}
           </button>
           <button className="p-2 hover:bg-alerta/20 text-alerta rounded-lg">

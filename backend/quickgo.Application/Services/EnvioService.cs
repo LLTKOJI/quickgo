@@ -4,6 +4,7 @@ using quickgo.Application.Interfaces;
 using quickgo.Domain.Constants;
 using quickgo.Domain.entities;
 using quickgo.Domain.Enums;
+using quickgo.Domain.enums;
 
 namespace quickgo.Application.Services;
 
@@ -194,6 +195,27 @@ public class EnvioService
         if (envio is null) return NoEncontrado<List<CotizacionResponse>>();
         var list = await _repo.ListarCotizacionesAsync(empresaId, envioId, ct);
         return Resultado<List<CotizacionResponse>>.Ok(list.Select(ToCotizacion).ToList());
+    }
+
+    public async Task<Resultado<CotizacionListadoResponse>> ListarCotizacionesGlobalAsync(CotizacionFiltroQuery filtro, CancellationToken ct)
+    {
+        if (!TryEmpresa(out var empresaId))
+            return Resultado<CotizacionListadoResponse>.NoAutenticado("Token inválido", "El token no tiene una empresa.");
+        if (_tenant.Rol is not (Roles.Admin or Roles.Despachador) ||
+            _tenant.TipoEmpresa != nameof(TipoEmpresa.Transportista))
+            return Resultado<CotizacionListadoResponse>.Prohibido("Acceso denegado",
+                "Solo Admin o Despachador de una empresa transportista pueden ver las cotizaciones.");
+
+        var pagina = filtro.Pagina < 1 ? 1 : filtro.Pagina;
+        var tamano = Math.Clamp(filtro.TamanoPagina, 1, 100);
+        var (items, total) = await _repo.ListarCotizacionesGlobalAsync(empresaId, filtro.Estado, pagina, tamano, ct);
+        return Resultado<CotizacionListadoResponse>.Ok(new CotizacionListadoResponse
+        {
+            Items = items,
+            Total = total,
+            Pagina = pagina,
+            TamanoPagina = tamano
+        });
     }
 
     public async Task<Resultado<CotizacionResponse>> AceptarCotizacionAsync(Guid envioId, Guid cotizacionId, CancellationToken ct)

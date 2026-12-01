@@ -6,6 +6,7 @@ export const enviosKeys = {
   all: ['envios'] as const,
   lista: (filtro: EnvioFiltro = {}) => ['envios', 'lista', filtro] as const,
   detalle: (id: string) => ['envios', 'detalle', id] as const,
+  seguimiento: (id: string) => ['envios', 'seguimiento', id] as const,
 }
 
 export function useEnvios(filtro: EnvioFiltro = {}, enabled = true, refetchInterval?: number) {

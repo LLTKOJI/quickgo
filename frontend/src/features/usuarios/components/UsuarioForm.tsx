@@ -3,7 +3,8 @@ import { Button } from '@/components/ui/Button'
 import type { TipoEmpresa } from '@/features/login/types'
 import { extraerMensajeError } from '../api/usuarios.api'
 import { useRoles } from '../api/usuarios.queries'
-import type { Rol, Usuario } from '../types'
+import type { Usuario } from '../types'
+import { rolesCompatibles } from './rolesCompatibles'
 import { UsuarioFormDialog } from './UsuarioFormDialog'
 
 interface UsuarioFormProps {
@@ -11,15 +12,6 @@ interface UsuarioFormProps {
   tipoEmpresa?: TipoEmpresa
   onCancel: () => void
   onSaved: (message: string) => void
-}
-
-export function rolesCompatibles(roles: Rol[], tipoEmpresa?: string) {
-  return roles.filter((rol) => {
-    if (rol.nombre === 'Admin') return true
-    if (tipoEmpresa === 'Transportista') return rol.nombre === 'Despachador' || rol.nombre === 'Conductor'
-    if (tipoEmpresa === 'Contratante') return rol.nombre === 'Contratante'
-    return false
-  })
 }
 
 export function UsuarioForm({ usuario, tipoEmpresa, onCancel, onSaved }: UsuarioFormProps) {

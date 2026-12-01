@@ -38,7 +38,7 @@ export default function EnviosLista() {
             { label: 'Completados', estados: ['Completado'] },
           ].map(({ label, estados }) => (
             <div key={label} className="rounded-xl border border-linea bg-blanco p-5 shadow-sm dark:bg-asfalto-2">
-              <dt className="text-xs font-semibold uppercase tracking-wider text-asfalto-3 dark:text-gray-400">{label}</dt>
+              <dt className="text-xs font-semibold uppercase tracking-wider text-asfalto-3">{label}</dt>
               <dd className="mt-1 font-display text-3xl font-bold">{lista.filter((envio) => estados.includes(envio.estado)).length}</dd>
             </div>
           ))}
@@ -50,7 +50,7 @@ export default function EnviosLista() {
           aria-label="Buscar envíos"
           type="search"
            placeholder="Buscar por código, cliente, ruta, unidad, conductor o estado..."
-          className="h-12 w-full rounded-control border border-linea bg-blanco pl-10 pr-4 text-body outline-none focus:ring-2 focus:ring-ambar dark:bg-asfalto-2"
+          className="h-12 w-full rounded-control border border-linea bg-blanco pl-10 pr-4 text-body outline-none placeholder:text-asfalto-3 focus:ring-2 focus:ring-ambar dark:bg-asfalto-2 dark:placeholder:text-linea"
           value={busqueda}
           onChange={(event) => setBusqueda(event.target.value)}
         />

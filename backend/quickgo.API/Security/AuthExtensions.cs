@@ -13,12 +13,24 @@ public static class AuthExtensions {
         IConfiguration configuration, IHostEnvironment env) {
 
         var jwt = configuration.GetSection("Jwt").Get<JwtOptions>() ?? new JwtOptions();
+        if (env.IsProduction()) {
+            jwt.Key = ClaveDeProduccion("Jwt__Key");
+            jwt.EncryptionKey = ClaveDeProduccion("Jwt__EncryptionKey");
+        }
+
         if (string.IsNullOrWhiteSpace(jwt.Key) || jwt.Key.Length < 32) {
             throw new InvalidOperationException(
                 "Falta la clave del JWT. Define Jwt__Key (mínimo 32 caracteres) en el .env o en variables de entorno.");
         }
 
         services.Configure<JwtOptions>(configuration.GetSection("Jwt"));
+        if (env.IsProduction()) {
+            // Emisión y validación deben usar las mismas claves del entorno.
+            services.PostConfigure<JwtOptions>(options => {
+                options.Key = jwt.Key;
+                options.EncryptionKey = jwt.EncryptionKey;
+            });
+        }
         services.AddSingleton<ITokenService, JwtTokenService>();
 
         var signingKey = new SymmetricSecurityKey(Encoding.UTF8.GetBytes(jwt.Key));
@@ -60,5 +72,16 @@ public static class AuthExtensions {
         services.AddScoped<ITenantContext, HttpTenantContext>();
 
         return services;
+    }
+
+    private static string ClaveDeProduccion(string nombre) {
+        var valor = Environment.GetEnvironmentVariable(nombre);
+        if (string.IsNullOrWhiteSpace(valor) || valor.TrimStart().StartsWith("REEMPLAZAR", StringComparison.OrdinalIgnoreCase) ||
+            valor.Length < 32) {
+            throw new InvalidOperationException(
+                $"Configura {nombre} como variable de entorno en Production: usa una clave real de al menos 32 caracteres, no una plantilla REEMPLAZAR.");
+        }
+
+        return valor;
     }
 }

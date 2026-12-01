@@ -202,6 +202,30 @@ public class SubastaRepository : ISubastaRepository {
 
     public async Task<Guid> AdjudicarAsync(Subasta subasta, Puja ganadora, List<Puja> pujas, Guid empresaGanadora, string clienteNombre)
     {
+        var envioId = Guid.NewGuid();
+        var pujasActivas = pujas.Where(p => p.Estado == EstadoPuja.Activa).ToList();
+        var primerIntento = true;
+        return await _context.Database.CreateExecutionStrategy().ExecuteAsync(async () =>
+        {
+            if (!primerIntento)
+            {
+                _context.ChangeTracker.Clear();
+                if (await _context.Envios.IgnoreQueryFilters().AnyAsync(e => e.Id == envioId))
+                {
+                    return envioId;
+                }
+
+                _context.Attach(subasta);
+                _context.AttachRange(pujasActivas);
+            }
+            primerIntento = false;
+            return await AdjudicarEnTransaccionAsync(subasta, ganadora, pujasActivas, empresaGanadora, clienteNombre, envioId);
+        });
+    }
+
+    private async Task<Guid> AdjudicarEnTransaccionAsync(Subasta subasta, Puja ganadora, List<Puja> pujasActivas,
+        Guid empresaGanadora, string clienteNombre, Guid envioId)
+    {
         await using var tx = await _context.Database.BeginTransactionAsync();
         // cliente en empresa ganadora (reusar por nombre+empresa si existe)
         var cliente = await _context.Clientes.IgnoreQueryFilters().FirstOrDefaultAsync(c => c.EmpresaId == empresaGanadora && c.PrimerNombre == clienteNombre && c.TipoCliente == "Empresa");
@@ -220,18 +244,20 @@ public class SubastaRepository : ISubastaRepository {
 
         var envio = new Envio
         {
-            Id = Guid.NewGuid(), EmpresaId = empresaGanadora, ClienteId = cliente.Id, SubastaId = subasta.Id,
+            Id = envioId, EmpresaId = empresaGanadora, ClienteId = cliente.Id, SubastaId = subasta.Id,
             OrigenDireccionId = origenCopia.Id, DestinoDireccionId = destinoCopia.Id, VehiculoId = null, ConductorId = ganadora.ConductorId,
             TipoServicio = TipoServicio.Carga, Estado = EstadoEnvio.Pendiente, PesoKg = subasta.PesoKg, VolumenM3 = subasta.VolumenM3,
             FechaProgramada = DateTimeOffset.UtcNow, Tarifa = ganadora.Monto, CostoExterno = 0
         };
         _context.Envios.Add(envio);
 
-        foreach (var p in pujas)
+        foreach (var p in pujasActivas)
         {
-            if (p.Estado == EstadoPuja.Activa) p.Estado = p.Id == ganadora.Id ? EstadoPuja.Ganadora : EstadoPuja.Perdedora;
+            p.Estado = p.Id == ganadora.Id ? EstadoPuja.Ganadora : EstadoPuja.Perdedora;
+            _context.Entry(p).Property(item => item.Estado).IsModified = true;
         }
         subasta.Estado = EstadoSubasta.Adjudicada;
+        _context.Entry(subasta).Property(item => item.Estado).IsModified = true;
         await _context.SaveChangesAsync();
         await tx.CommitAsync();
         return envio.Id;

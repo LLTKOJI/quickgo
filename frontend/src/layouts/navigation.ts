@@ -60,11 +60,10 @@ export const NAVIGATION: NavGroup[] = [
   {
     label: 'Comercial',
     items: [
-      { label: 'Cotizaciones', path: '/cotizaciones', icon: Gavel, roles: ['Admin', 'Despachador', 'Contratante'], tipoEmpresa: CLIENTE },
+      { label: 'Cotizaciones', path: '/cotizaciones', icon: Gavel, roles: GESTION, tipoEmpresa: TRANSPORTISTA },
       { label: 'Clientes', path: '/clientes', icon: Building2, roles: GESTION, tipoEmpresa: TRANSPORTISTA },
       { label: 'Direcciones', path: '/direcciones', icon: MapPin, roles: ['Admin', 'Despachador', 'Contratante'] },
-      // El portal del Contratante lo ve como "Facturas y pagos" (ver navigationFor).
-      { label: 'Facturas', path: '/facturas', icon: FileText, roles: ['Admin', 'Despachador', 'Contratante'] },
+      { label: 'Facturas', path: '/facturas', icon: FileText, roles: GESTION, tipoEmpresa: TRANSPORTISTA },
       { label: 'Contactos', path: '/contactos', icon: Building2, roles: ['Admin', 'Contratante'], tipoEmpresa: CLIENTE },
     ],
   },
@@ -85,10 +84,6 @@ export function navigationFor(rol: string, tipoEmpresa?: TipoEmpresa): NavGroup[
     items: group.items.filter((item) =>
       (item.roles as readonly string[]).includes(rol) &&
       (!item.tipoEmpresa || !tipoEmpresa || item.tipoEmpresa.includes(tipoEmpresa)),
-    ).map((item) =>
-      item.path === '/facturas' && tipoEmpresa === 'Contratante'
-        ? { ...item, label: 'Facturas y pagos' }
-        : item,
     ),
   })).filter((group) => group.items.length > 0)
 }
