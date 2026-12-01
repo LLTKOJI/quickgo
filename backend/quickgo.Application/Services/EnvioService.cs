@@ -66,7 +66,7 @@ public class EnvioService
         if (!TryEmpresa(out var empresaId)) return Resultado<List<EnvioResponse>>.NoAutenticado("Token inválido", "El token no tiene una empresa.");
         if (f.Desde.HasValue && f.Hasta.HasValue && f.Desde > f.Hasta)
             return Resultado<List<EnvioResponse>>.Invalido("Desde", "Desde no puede ser mayor que Hasta.");
-        if (_tenant.Rol == Roles.Contratante)
+        if (_tenant.TipoEmpresa == nameof(TipoEmpresa.Contratante))
         {
             var enviosContratante = await _repo.ListarParaContratanteAsync(empresaId, f.Estado, f.Desde, f.Hasta, ct);
             var respuestaContratante = new List<EnvioResponse>(enviosContratante.Count);
@@ -84,7 +84,7 @@ public class EnvioService
     public async Task<Resultado<EnvioDetalleResponse>> ObtenerAsync(Guid id, CancellationToken ct)
     {
         if (!TryEmpresa(out var empresaId)) return Resultado<EnvioDetalleResponse>.NoAutenticado("Token inválido", "El token no tiene una empresa.");
-        var envio = _tenant.Rol == Roles.Contratante
+        var envio = _tenant.TipoEmpresa == nameof(TipoEmpresa.Contratante)
             ? await _repo.GetByIdParaContratanteAsync(empresaId, id, ct)
             : await _repo.GetByIdAsync(empresaId, id, ct);
         if (envio is null) return NoEncontrado<EnvioDetalleResponse>();
@@ -259,7 +259,7 @@ public class EnvioService
     public async Task<Resultado<List<SeguimientoResponse>>> ListarSeguimientoAsync(Guid envioId, CancellationToken ct)
     {
         if (!TryEmpresa(out var empresaId)) return Resultado<List<SeguimientoResponse>>.NoAutenticado("Token inválido", "El token no tiene una empresa.");
-        var envio = _tenant.Rol == Roles.Contratante
+        var envio = _tenant.TipoEmpresa == nameof(TipoEmpresa.Contratante)
             ? await _repo.GetByIdParaContratanteAsync(empresaId, envioId, ct)
             : await _repo.GetByIdAsync(empresaId, envioId, ct);
         if (envio is null) return NoEncontrado<List<SeguimientoResponse>>();
@@ -269,7 +269,7 @@ public class EnvioService
             var conductorId = await ResolverConductorIdAsync(empresaId, ct);
             if (conductorId == Guid.Empty || envio.ConductorId != conductorId) return NoEncontrado<List<SeguimientoResponse>>();
         }
-        var empresaSeguimiento = _tenant.Rol == Roles.Contratante ? envio.EmpresaId : empresaId;
+        var empresaSeguimiento = _tenant.TipoEmpresa == nameof(TipoEmpresa.Contratante) ? envio.EmpresaId : empresaId;
         var list = await _repo.ListarSeguimientoAsync(empresaSeguimiento, envioId, ct);
         return Resultado<List<SeguimientoResponse>>.Ok(list.Select(ToSeg).ToList());
     }
@@ -277,7 +277,7 @@ public class EnvioService
     public async Task<Resultado<SeguimientoResponse>> UltimoSeguimientoAsync(Guid envioId, CancellationToken ct)
     {
         if (!TryEmpresa(out var empresaId)) return Resultado<SeguimientoResponse>.NoAutenticado("Token inválido", "El token no tiene una empresa.");
-        var envio = _tenant.Rol == Roles.Contratante
+        var envio = _tenant.TipoEmpresa == nameof(TipoEmpresa.Contratante)
             ? await _repo.GetByIdParaContratanteAsync(empresaId, envioId, ct)
             : await _repo.GetByIdAsync(empresaId, envioId, ct);
         if (envio is null) return NoEncontrado<SeguimientoResponse>();
@@ -287,7 +287,7 @@ public class EnvioService
             var conductorId = await ResolverConductorIdAsync(empresaId, ct);
             if (conductorId == Guid.Empty || envio.ConductorId != conductorId) return NoEncontrado<SeguimientoResponse>();
         }
-        var empresaSeguimiento = _tenant.Rol == Roles.Contratante ? envio.EmpresaId : empresaId;
+        var empresaSeguimiento = _tenant.TipoEmpresa == nameof(TipoEmpresa.Contratante) ? envio.EmpresaId : empresaId;
         var seg = await _repo.GetUltimoSeguimientoAsync(empresaSeguimiento, envioId, ct);
         if (seg is null) return Resultado<SeguimientoResponse>.NoEncontrado("No encontrado", "El envío no tiene seguimiento.");
         return Resultado<SeguimientoResponse>.Ok(ToSeg(seg));
@@ -316,7 +316,7 @@ public class EnvioService
 
     private async Task<EnvioResponse> MapAsync(Envio e, CancellationToken ct)
     {
-        var empresaDatos = _tenant.Rol == Roles.Contratante ? e.EmpresaId : _tenant.EmpresaId!.Value;
+        var empresaDatos = _tenant.TipoEmpresa == nameof(TipoEmpresa.Contratante) ? e.EmpresaId : _tenant.EmpresaId!.Value;
         var cliente = await _repo.GetClienteAsync(empresaDatos, e.ClienteId, ct);
         var origen = await _repo.GetDireccionAsync(empresaDatos, e.OrigenDireccionId, ct);
         var destino = await _repo.GetDireccionAsync(empresaDatos, e.DestinoDireccionId, ct);
@@ -336,7 +336,7 @@ public class EnvioService
     private async Task<EnvioDetalleResponse> MapDetalleAsync(Envio e, CancellationToken ct)
     {
         var baseResp = await MapAsync(e, ct);
-        var empresaDatos = _tenant.Rol == Roles.Contratante ? e.EmpresaId : _tenant.EmpresaId!.Value;
+        var empresaDatos = _tenant.TipoEmpresa == nameof(TipoEmpresa.Contratante) ? e.EmpresaId : _tenant.EmpresaId!.Value;
         var origen = await _repo.GetDireccionAsync(empresaDatos, e.OrigenDireccionId, ct);
         var destino = await _repo.GetDireccionAsync(empresaDatos, e.DestinoDireccionId, ct);
         // Vehículo y conductor ya vienen resueltos en baseResp (MapAsync).

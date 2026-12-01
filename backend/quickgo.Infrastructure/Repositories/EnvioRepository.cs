@@ -17,17 +17,17 @@ public class EnvioRepository : IEnvioRepository
     }
 
     public Task<Cliente?> GetClienteAsync(Guid empresaId, Guid clienteId, CancellationToken ct = default) =>
-        _context.Clientes.FirstOrDefaultAsync(c => c.Id == clienteId && c.EmpresaId == empresaId, ct);
+        _context.Clientes.IgnoreQueryFilters().FirstOrDefaultAsync(c => c.Id == clienteId && c.EmpresaId == empresaId, ct);
 
     public Task<Direccion?> GetDireccionAsync(Guid empresaId, Guid direccionId, CancellationToken ct = default) =>
-        _context.Direcciones.Include(d => d.Ciudad)
+        _context.Direcciones.IgnoreQueryFilters().Include(d => d.Ciudad)
             .FirstOrDefaultAsync(d => d.Id == direccionId && d.EmpresaId == empresaId, ct);
 
     public Task<Vehiculo?> GetVehiculoAsync(Guid empresaId, Guid vehiculoId, CancellationToken ct = default) =>
-        _context.Vehiculos.FirstOrDefaultAsync(v => v.VehiculoId == vehiculoId && v.EmpresaId == empresaId, ct);
+        _context.Vehiculos.IgnoreQueryFilters().FirstOrDefaultAsync(v => v.VehiculoId == vehiculoId && v.EmpresaId == empresaId, ct);
 
     public Task<Conductor?> GetConductorAsync(Guid empresaId, Guid conductorId, CancellationToken ct = default) =>
-        _context.Conductores.Include(c => c.Usuario)
+        _context.Conductores.IgnoreQueryFilters().Include(c => c.Usuario)
             .FirstOrDefaultAsync(c => c.Id == conductorId && c.EmpresaId == empresaId, ct);
 
     public Task<bool> VehiculoTieneSeguroVigenteAsync(Guid empresaId, Guid vehiculoId, DateOnly hoy, CancellationToken ct = default) =>
@@ -227,12 +227,12 @@ public class EnvioRepository : IEnvioRepository
     }
 
     public Task<List<SeguimientoEnvio>> ListarSeguimientoAsync(Guid empresaId, Guid envioId, CancellationToken ct = default) =>
-        _context.SeguimientosEnvio.AsNoTracking()
+        _context.SeguimientosEnvio.IgnoreQueryFilters().AsNoTracking()
             .Where(s => s.EmpresaId == empresaId && s.EnvioId == envioId)
             .OrderBy(s => s.Momento).ToListAsync(ct);
 
     public Task<SeguimientoEnvio?> GetUltimoSeguimientoAsync(Guid empresaId, Guid envioId, CancellationToken ct = default) =>
-        _context.SeguimientosEnvio.AsNoTracking()
+        _context.SeguimientosEnvio.IgnoreQueryFilters().AsNoTracking()
             .Where(s => s.EmpresaId == empresaId && s.EnvioId == envioId)
             .OrderByDescending(s => s.Momento).FirstOrDefaultAsync(ct);
 
