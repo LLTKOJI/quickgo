@@ -137,7 +137,12 @@ export function UsuarioFormDialog({ usuario, roles, onClose, onSaved }: UsuarioF
           <TextField label="Primer apellido" autoComplete="family-name" maxLength={60} error={errors.primerApellido?.message} {...register('primerApellido')} />
           <TextField label="Segundo apellido" optional maxLength={60} error={errors.segundoApellido?.message} {...register('segundoApellido')} />
           <TextField label="Teléfono" optional type="tel" autoComplete="tel" maxLength={30} error={errors.telefono?.message} {...register('telefono')} />
-          <SelectField label="Rol" error={errors.rolId?.message} {...register('rolId')}>
+          <SelectField
+            label="Rol"
+            hint={usuario ? undefined : 'Los conductores se registran desde la sección Conductores'}
+            error={errors.rolId?.message}
+            {...register('rolId')}
+          >
             <option value="">Selecciona un rol</option>
             {roles.map((rol) => (
               <option key={rol.id} value={rol.id}>

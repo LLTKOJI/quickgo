@@ -13,7 +13,7 @@ import { getSession } from '@/lib/session'
 import { extraerMensajeError } from '../api/usuarios.api'
 import { useDesactivarUsuario, useRoles, useUsuarios } from '../api/usuarios.queries'
 import { ROL_LABEL } from '@/lib/roles'
-import { rolesCompatibles } from './rolesCompatibles'
+import { rolesCompatibles, rolesParaCrearUsuario } from './rolesCompatibles'
 import { UsuarioFormDialog } from './UsuarioFormDialog'
 import type { Usuario } from '../types'
 
@@ -34,8 +34,10 @@ export function UsuariosPage() {
   const [errorDesactivar, setErrorDesactivar] = useState<string | null>(null)
 
   const roles = useMemo(
-    () => rolesCompatibles(rolesQuery.data ?? [], session?.tipoEmpresa),
-    [rolesQuery.data, session?.tipoEmpresa],
+    () => usuarioEditando
+      ? rolesCompatibles(rolesQuery.data ?? [], session?.tipoEmpresa)
+      : rolesParaCrearUsuario(rolesQuery.data ?? [], session?.tipoEmpresa),
+    [rolesQuery.data, session?.tipoEmpresa, usuarioEditando],
   )
   const lista = usuarios.data ?? []
   const visibles = lista.filter((usuario) => {

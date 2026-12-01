@@ -8,3 +8,8 @@ export function rolesCompatibles(roles: Rol[], tipoEmpresa?: string) {
     return false
   })
 }
+
+/** El alta de usuarios no crea perfil de conductor; ese flujo vive en la sección Conductores. */
+export function rolesParaCrearUsuario(roles: Rol[], tipoEmpresa?: string) {
+  return rolesCompatibles(roles, tipoEmpresa).filter((rol) => rol.nombre !== 'Conductor')
+}
