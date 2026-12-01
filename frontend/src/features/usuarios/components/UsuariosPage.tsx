@@ -13,7 +13,7 @@ import { getSession } from '@/lib/session'
 import { extraerMensajeError } from '../api/usuarios.api'
 import { useDesactivarUsuario, useRoles, useUsuarios } from '../api/usuarios.queries'
 import { ROL_LABEL } from '@/lib/roles'
-import { rolesCompatibles } from './UsuarioForm'
+import { rolesCompatibles } from './rolesCompatibles'
 import { UsuarioFormDialog } from './UsuarioFormDialog'
 import type { Usuario } from '../types'
 

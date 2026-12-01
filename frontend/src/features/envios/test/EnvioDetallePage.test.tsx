@@ -2,10 +2,13 @@ import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
 import { fireEvent, render, screen, within } from '@testing-library/react'
 import { MemoryRouter, Route, Routes } from 'react-router'
 import { afterEach, expect, it, vi } from 'vitest'
-import { saveSession } from '@/lib/session'
+import { clearSession, saveSession } from '@/lib/session'
 import { EnvioDetallePage } from '../components/EnvioDetallePage'
 
-afterEach(() => vi.unstubAllGlobals())
+afterEach(() => {
+  vi.unstubAllGlobals()
+  clearSession()
+})
 
 it('solo cancela el envío al confirmar en el diálogo', async () => {
   const id = '0412a7c1-0000-4000-8000-000000000001'
@@ -52,4 +55,40 @@ it('solo cancela el envío al confirmar en el diálogo', async () => {
   expect(screen.queryByRole('dialog')).not.toBeInTheDocument()
   expect(peticionesPatch()).toHaveLength(1)
   expect(peticionesPatch()[0][0]).toBe(`/api/envios/${id}/cancelar`)
+})
+
+it('un Contratante no consulta ni muestra las cotizaciones del envío', async () => {
+  const id = '0412a7c1-0000-4000-8000-000000000002'
+  saveSession({
+    token: 't',
+    expiraEn: new Date(Date.now() + 3_600_000).toISOString(),
+    nombreCompleto: 'Contratante Demo',
+    rol: 'Contratante',
+    tipoEmpresa: 'Contratante',
+  })
+  const fetchApi = vi.fn(async (url: string) => {
+    if (url === `/api/envios/${id}`) {
+      return Response.json({
+        id,
+        estado: 'Pendiente',
+        clienteNombre: 'Cliente',
+        origen: { texto: 'Origen' },
+        destino: { texto: 'Destino' },
+      })
+    }
+    return Response.json([])
+  })
+  vi.stubGlobal('fetch', fetchApi)
+  const cliente = new QueryClient({ defaultOptions: { queries: { retry: false } } })
+  render(
+    <QueryClientProvider client={cliente}>
+      <MemoryRouter initialEntries={[`/envios/${id}`]}>
+        <Routes><Route path="/envios/:id" element={<EnvioDetallePage />} /></Routes>
+      </MemoryRouter>
+    </QueryClientProvider>,
+  )
+
+  expect(await screen.findByRole('heading', { name: /Envío/ })).toBeInTheDocument()
+  expect(screen.queryByRole('heading', { name: 'Cotizaciones' })).not.toBeInTheDocument()
+  expect(fetchApi.mock.calls.some(([url]) => String(url).includes('/cotizaciones'))).toBe(false)
 })

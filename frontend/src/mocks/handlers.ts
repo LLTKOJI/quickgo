@@ -7,6 +7,7 @@ import type { Asignacion, DocumentoVehiculo, Vehiculo } from '@/features/vehicul
 import type { Contacto, ContactoRequest } from '@/features/contactos/types'
 import type { Ciudad, Departamento, Direccion, DireccionRequest, Pais } from '@/features/direcciones/types'
 import type { EmpresaPerfil } from '@/features/mi-empresa/types'
+import type { MetodoPago } from '@/features/facturas/api/facturas.api'
 import {
   conductores,
   DEMO_PASSWORD,
@@ -18,12 +19,16 @@ import {
   documentosVehiculo,
   asignaciones,
   envios,
+  facturas,
+  cotizaciones,
   MI_EMPRESA,
   monedas,
   pujas,
   subastas,
   tiposVehiculo,
   vehiculos,
+  type CotizacionDemo,
+  type FacturaDemo,
 } from './data'
 
 interface MockOptions {
@@ -96,6 +101,13 @@ function requireEmpresaContratante(token: string | undefined) {
   }
 }
 
+function requireEmpresaTransportista(token: string | undefined) {
+  requireRole(token, ['Admin', 'Despachador'])
+  if (empresaFromToken(token) !== 'Transportista') {
+    throw new ApiError(403, 'Prohibido', 'Esta acción solo está disponible para empresas transportistas.')
+  }
+}
+
 function empresaFromToken(token: string | undefined): string {
   if (!token?.startsWith('mock.')) throw new ApiError(401, 'No autenticado', 'Tu sesión expiró.')
   return token.split('.')[2] ?? ''
@@ -134,6 +146,51 @@ function puedeVerEnvio(token: string | undefined, envio: Envio) {
 
 function resumenEnvio({ origen, destino, ...envio }: EnvioDetalle): Envio {
   return { ...envio, origenTexto: origen.texto, destinoTexto: destino.texto }
+}
+
+function totalPagadoFactura(factura: FacturaDemo): number {
+  return factura.pagos.reduce((total, pago) => total + pago.monto, 0)
+}
+
+function resumenFactura(factura: FacturaDemo) {
+  const totalPagado = totalPagadoFactura(factura)
+  return {
+    id: factura.id,
+    envioId: factura.envioId,
+    monto: factura.monto,
+    monedaCodigo: factura.monedaCodigo,
+    estado: factura.estado,
+    fechaEmision: factura.fechaEmision,
+    totalPagado,
+    saldoPendiente: factura.monto - totalPagado,
+  }
+}
+
+function detalleFactura(factura: FacturaDemo) {
+  return {
+    ...resumenFactura(factura),
+    pagos: [...factura.pagos].sort((a, b) => a.fechaPago.localeCompare(b.fechaPago)),
+  }
+}
+
+function cotizacionListado(cotizacion: CotizacionDemo) {
+  const envio = envios.find((item) => item.id === cotizacion.envioId)
+  const vencida = !cotizacion.aceptada && new Date(cotizacion.validaHasta).getTime() < Date.now()
+  return {
+    id: cotizacion.id,
+    envioId: cotizacion.envioId,
+    monto: cotizacion.monto,
+    monedaCodigo: cotizacion.monedaCodigo,
+    validaHasta: cotizacion.validaHasta,
+    aceptada: cotizacion.aceptada,
+    vencida,
+    estado: cotizacion.aceptada ? 'Aceptada' : vencida ? 'Vencida' : 'Vigente',
+    clienteNombre: envio?.clienteNombre ?? '',
+    origenTexto: envio?.origen.texto ?? '',
+    destinoTexto: envio?.destino.texto ?? '',
+    estadoEnvio: envio?.estado ?? 'Pendiente',
+    fechaProgramada: envio?.fechaProgramada ?? '',
+  }
 }
 
 /** Simula la API de QuickGo con las mismas reglas de roles del backend. */
@@ -334,6 +391,27 @@ export async function mockRequest<T>(path: string, { method, body, token }: Mock
     }
   }
 
+  if (route === 'GET /cotizaciones') {
+    requireEmpresaTransportista(token)
+    const estado = params.get('estado')
+    if (estado && !['Vigente', 'Aceptada', 'Vencida'].includes(estado)) {
+      throw validacion('Estado', 'El estado debe ser Vigente, Aceptada o Vencida.')
+    }
+    const pagina = Math.max(1, Number(params.get('pagina') ?? 1) || 1)
+    const tamanoPagina = Math.min(100, Math.max(1, Number(params.get('tamanoPagina') ?? 20) || 20))
+    const items = cotizaciones
+      .map(cotizacionListado)
+      .filter((item) => !estado || item.estado === estado)
+      .sort((a, b) => a.validaHasta.localeCompare(b.validaHasta) || a.id.localeCompare(b.id))
+    const inicio = (pagina - 1) * tamanoPagina
+    return {
+      items: items.slice(inicio, inicio + tamanoPagina),
+      total: items.length,
+      pagina,
+      tamanoPagina,
+    } as T
+  }
+
   if (route === 'GET /envios') {
     requireRole(token, ['Admin', 'Despachador', 'Conductor'])
     const estado = params.get('estado')
@@ -396,6 +474,24 @@ export async function mockRequest<T>(path: string, { method, body, token }: Mock
     return [] as T
   }
 
+  const aceptarCotizacionMatch = url.pathname.match(/^\/envios\/([^/]+)\/cotizaciones\/([^/]+)\/aceptar$/)
+  if (method === 'PATCH' && aceptarCotizacionMatch) {
+    requireEmpresaTransportista(token)
+    const [, envioId, cotizacionId] = aceptarCotizacionMatch
+    const envio = envios.find((item) => item.id === envioId)
+    const cotizacion = cotizaciones.find((item) => item.envioId === envioId && item.id === cotizacionId)
+    if (!envio || !cotizacion) throw new ApiError(404, 'No encontrado', 'La cotización no existe.')
+    if (new Date(cotizacion.validaHasta).getTime() < Date.now()) {
+      throw new ApiError(409, 'Cotización vencida', 'No se puede aceptar una cotización vencida.')
+    }
+    for (const item of cotizaciones) {
+      if (item.envioId === envioId) item.aceptada = item.id === cotizacionId
+    }
+    envio.tarifa = cotizacion.monto
+    envio.margen = cotizacion.monto - envio.costoExterno
+    return { ...cotizacion, vencida: false } as T
+  }
+
   const envioMatch = url.pathname.match(/^\/envios\/([^/]+)$/)
   if (method === 'GET' && envioMatch) {
     requireRole(token, ['Admin', 'Despachador', 'Conductor'])
@@ -421,6 +517,108 @@ export async function mockRequest<T>(path: string, { method, body, token }: Mock
     }
     envio.estado = estado
     return resumenEnvio(envio) as T
+  }
+
+  if (route === 'GET /facturas') {
+    requireEmpresaTransportista(token)
+    const estado = params.get('estado')
+    if (estado && !['Pendiente', 'Pagada'].includes(estado)) {
+      throw validacion('Estado', 'El estado debe ser Pendiente o Pagada.')
+    }
+    return facturas
+      .filter((factura) => !estado || factura.estado === estado)
+      .slice()
+      .sort((a, b) => b.fechaEmision.localeCompare(a.fechaEmision))
+      .map(resumenFactura) as T
+  }
+
+  if (route === 'POST /facturas') {
+    requireRole(token, ['Admin'])
+    requireEmpresaTransportista(token)
+    const request = body as { envioId?: unknown; monedaCodigo?: unknown }
+    const envioId = request?.envioId
+    if (typeof envioId !== 'string' || !envioId) {
+      throw validacion('EnvioId', 'El envío es obligatorio.')
+    }
+    const monedaSolicitada = typeof request.monedaCodigo === 'string' && request.monedaCodigo.trim()
+      ? request.monedaCodigo.trim().toUpperCase()
+      : null
+    if (monedaSolicitada && monedaSolicitada.length !== 3) {
+      throw validacion('MonedaCodigo', 'El código de moneda debe tener 3 letras.')
+    }
+    const envio = envios.find((item) => item.id === envioId)
+    if (!envio) throw new ApiError(404, 'Envío no encontrado', 'El envío no existe.')
+    if (envio.estado !== 'Completado') {
+      throw new ApiError(409, 'Envío no completado', 'Solo se puede facturar un envío Completado.')
+    }
+    if (facturas.some((factura) => factura.envioId === envio.id)) {
+      throw new ApiError(409, 'Factura duplicada', 'El envío ya tiene una factura.')
+    }
+    const cotizacionAceptada = cotizaciones.find((item) => item.envioId === envio.id && item.aceptada)
+    const monedaCodigo = cotizacionAceptada?.monedaCodigo ?? monedaSolicitada ?? 'HNL'
+    if (!monedas.some((moneda) => moneda.codigo === monedaCodigo)) {
+      throw new ApiError(400, 'Moneda inválida', 'La moneda no existe.')
+    }
+    const nueva: FacturaDemo = {
+      id: crypto.randomUUID(),
+      envioId: envio.id,
+      monto: envio.tarifa,
+      monedaCodigo,
+      estado: 'Pendiente',
+      fechaEmision: new Date().toISOString(),
+      pagos: [],
+    }
+    facturas.unshift(nueva)
+    return detalleFactura(nueva) as T
+  }
+
+  const pagoMatch = url.pathname.match(/^\/facturas\/([^/]+)\/pagos$/)
+  if (method === 'POST' && pagoMatch) {
+    requireRole(token, ['Admin'])
+    requireEmpresaTransportista(token)
+    const request = body as { metodo?: unknown; monto?: unknown }
+    const metodo = request?.metodo
+    if (!['Efectivo', 'Transferencia', 'Tarjeta'].includes(String(metodo))) {
+      throw validacion('Metodo', 'El método debe ser Efectivo, Transferencia o Tarjeta.')
+    }
+    const monto = request?.monto
+    if (typeof monto !== 'number' || !Number.isFinite(monto) || monto <= 0) {
+      throw validacion('Monto', 'El monto debe ser mayor que 0.')
+    }
+    const factura = facturas.find((item) => item.id === pagoMatch[1])
+    if (!factura) throw new ApiError(404, 'Factura no encontrada', 'La factura no existe.')
+    if (factura.estado === 'Pagada') {
+      throw new ApiError(409, 'Factura pagada', 'La factura ya está pagada.')
+    }
+    const saldo = factura.monto - totalPagadoFactura(factura)
+    if (monto > saldo) {
+      throw new ApiError(400, 'Monto excede el saldo', `El monto no puede ser mayor que el saldo pendiente (${saldo}).`)
+    }
+    const pago = {
+      id: crypto.randomUUID(),
+      metodo: metodo as MetodoPago,
+      monto,
+      fechaPago: new Date().toISOString(),
+    }
+    factura.pagos.push(pago)
+    if (monto === saldo) factura.estado = 'Pagada'
+    return {
+      id: pago.id,
+      facturaId: factura.id,
+      metodo: pago.metodo,
+      monto: pago.monto,
+      fechaPago: pago.fechaPago,
+      saldoRestante: saldo - pago.monto,
+      estadoFactura: factura.estado,
+    } as T
+  }
+
+  const facturaMatch = url.pathname.match(/^\/facturas\/([^/]+)$/)
+  if (method === 'GET' && facturaMatch) {
+    requireEmpresaTransportista(token)
+    const factura = facturas.find((item) => item.id === facturaMatch[1])
+    if (!factura) throw new ApiError(404, 'Factura no encontrada', 'La factura no existe.')
+    return detalleFactura(factura) as T
   }
 
   // ---------- Subastas (mismas reglas que SubastasController / SubastaPujaService) ----------

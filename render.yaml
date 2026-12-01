@@ -1,0 +1,23 @@
+services:
+  - type: web
+    name: quickgo-api
+    runtime: docker
+    plan: free
+    dockerfilePath: ./backend/Dockerfile
+    dockerContext: ./backend
+    healthCheckPath: /health
+    # Equivale al antiguo autoDeploy: true (sintaxis actual de Render).
+    autoDeployTrigger: commit
+    envVars:
+      - key: ASPNETCORE_ENVIRONMENT
+        value: Production
+      - key: QUICKGO_MIGRAR_AL_INICIAR
+        value: "true"
+      - key: DATABASE_URL
+        sync: false
+      - key: Jwt__Key
+        sync: false
+      - key: Jwt__EncryptionKey
+        sync: false
+      - key: Cors__AllowedOrigins
+        sync: false
