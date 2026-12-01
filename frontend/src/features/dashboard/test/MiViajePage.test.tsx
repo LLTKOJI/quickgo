@@ -52,6 +52,7 @@ describe('Mi viaje', () => {
     renderViaje()
 
     const iniciar = await screen.findByRole('button', { name: 'Iniciar viaje' })
+    expect(screen.queryByRole('button', { name: 'Reportar ubicación' })).not.toBeInTheDocument()
     expect(screen.getByLabelText('Mapa del envío')).toHaveTextContent('15.5,-88.03 → 14.1,-87.21')
     fireEvent.click(iniciar)
     expect(await screen.findByText('Viaje iniciado.')).toBeInTheDocument()
@@ -59,6 +60,45 @@ describe('Mi viaje', () => {
     expect(await screen.findByText('Entrega completada.')).toBeInTheDocument()
     expect(screen.getByText('No tienes envíos activos.')).toBeInTheDocument()
     expect(peticiones).toEqual([{ estado: 'EnCurso' }, { estado: 'Completado' }])
+  })
+
+  it('envía un solo punto al pedir la ubicación y esperar el permiso', async () => {
+    const geolocalizar = vi.fn((exito: PositionCallback) =>
+      exito({ coords: { latitude: 14.1, longitude: -87.21 } } as GeolocationPosition))
+    vi.stubGlobal('navigator', { onLine: true, geolocation: { getCurrentPosition: geolocalizar } })
+    const envio = { ...VIAJE, estado: 'EnCurso' }
+    const fetchApi = vi.fn(async (url: string, init: RequestInit) => {
+      if (init.method === 'POST') return Response.json({ id: 'punto' }, { status: 201 })
+      return Response.json(url === '/api/envios' ? [envio] : envio)
+    })
+    vi.stubGlobal('fetch', fetchApi)
+    renderViaje()
+
+    const reportar = await screen.findByRole('button', { name: 'Reportar ubicación' })
+    expect(geolocalizar).not.toHaveBeenCalled()
+    fireEvent.click(reportar)
+    expect(await screen.findByText('Ubicación reportada.')).toBeVisible()
+    expect(geolocalizar).toHaveBeenCalledTimes(1)
+    const posts = fetchApi.mock.calls.filter(([, init]) => init.method === 'POST')
+    expect(posts).toHaveLength(1)
+    expect(posts[0][0]).toBe(`/api/envios/${VIAJE.id}/seguimiento`)
+    expect(JSON.parse(String(posts[0][1].body))).toEqual({ lat: 14.1, lng: -87.21, estado: 'EnCurso' })
+  })
+
+  it('no envía coordenadas si el conductor deniega el permiso', async () => {
+    vi.stubGlobal('navigator', { onLine: true, geolocation: {
+      getCurrentPosition: (_: PositionCallback, error: PositionErrorCallback) => error({ code: 1 } as GeolocationPositionError),
+    } })
+    const envio = { ...VIAJE, estado: 'EnCurso' }
+    const fetchApi = vi.fn<(url: string, init: RequestInit) => Promise<Response>>(
+      async (url) => Response.json(url === '/api/envios' ? [envio] : envio),
+    )
+    vi.stubGlobal('fetch', fetchApi)
+    renderViaje()
+
+    fireEvent.click(await screen.findByRole('button', { name: 'Reportar ubicación' }))
+    expect(await screen.findByRole('alert')).toHaveTextContent('No diste permiso')
+    expect(fetchApi.mock.calls.some(([, init]) => init.method === 'POST')).toBe(false)
   })
 
   it('informa el rechazo del servidor sin dar el viaje por iniciado', async () => {

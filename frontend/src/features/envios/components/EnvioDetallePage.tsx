@@ -3,6 +3,8 @@ import { zodResolver } from '@hookform/resolvers/zod'
 import { useForm } from 'react-hook-form'
 import { Link, useParams } from 'react-router'
 import { z } from 'zod'
+import { useState } from 'react'
+import { ConfirmDialog } from '@/components/ui/ConfirmDialog'
 import { api } from '@/lib/api'
 import { getSession } from '@/lib/session'
 import { listarConductoresActivos, listarMonedas } from '@/features/subastas/api/catalogos.api'
@@ -28,6 +30,7 @@ const cotizacionSchema = z.object({
 
 export function EnvioDetallePage({ editar = false }: { editar?: boolean }) {
   const { id = '' } = useParams()
+  const [envioPorCancelar, setEnvioPorCancelar] = useState<string | null>(null)
   const queryClient = useQueryClient()
   const asignacion = useForm({ resolver: zodResolver(asignacionSchema), mode: 'onChange',
     defaultValues: { vehiculoId: '', conductorId: '', costoExterno: '' } })
@@ -54,7 +57,10 @@ export function EnvioDetallePage({ editar = false }: { editar?: boolean }) {
   if (detalle.error) return <p role="alert">{detalle.error.message}</p>
   if (!envio) return <p>Cargando envío…</p>
   if (editar) return esPendiente ? <EnvioForm key={id} envio={envio} /> : <p>Solo se pueden editar envíos pendientes.</p>
-  const error = cambio.error ?? vehiculos.error ?? conductores.error ?? cotizaciones.error ?? monedas.error
+  const confirmaCancelacion = envioPorCancelar === id
+  const cancelando = cambio.variables?.ruta === 'cancelar'
+  const error = (confirmaCancelacion && cancelando ? null : cambio.error)
+    ?? vehiculos.error ?? conductores.error ?? cotizaciones.error ?? monedas.error
   const unidades = vehiculos.data?.filter((vehiculo) => vehiculo.seguroVigente && vehiculo.estado !== 'Baja') ?? []
 
   return (
@@ -71,7 +77,7 @@ export function EnvioDetallePage({ editar = false }: { editar?: boolean }) {
         <div className="flex flex-wrap gap-3">
           {gestiona && esPendiente && <Link className={boton} to={`/envios/${id}/editar`}>Editar</Link>}
           {gestiona && cotizable && <button className={boton} type="button" disabled={cambio.isPending}
-            onClick={() => window.confirm('¿Cancelar el envío?') && cambio.mutate({ ruta: 'cancelar' })}>Cancelar envío</button>}
+            onClick={() => setEnvioPorCancelar(id)}>Cancelar envío</button>}
           {envio.estado === 'Asignado' && <button className={boton} type="button" disabled={cambio.isPending}
             onClick={() => cambio.mutate({ ruta: 'estado', body: { estado: 'EnCurso' } })}>Iniciar recorrido</button>}
           {envio.estado === 'EnCurso' && <>
@@ -134,6 +140,21 @@ export function EnvioDetallePage({ editar = false }: { editar?: boolean }) {
           </form>
         )}
       </section>
+      <ConfirmDialog
+        open={confirmaCancelacion}
+        title="¿Cancelar el envío?"
+        tone="danger"
+        confirmLabel="Sí, cancelar envío"
+        loading={cancelando && cambio.isPending}
+        error={cancelando ? cambio.error?.message : null}
+        onCancel={() => {
+          if (cancelando) cambio.reset()
+          setEnvioPorCancelar(null)
+        }}
+        onConfirm={() => cambio.mutate({ ruta: 'cancelar' }, { onSuccess: () => setEnvioPorCancelar(null) })}
+      >
+        <p>El envío quedará cancelado y no se podrá reactivar.</p>
+      </ConfirmDialog>
     </section>
   )
 }

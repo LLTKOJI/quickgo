@@ -4,27 +4,9 @@ import L, { type LatLngTuple } from 'leaflet'
 import 'leaflet/dist/leaflet.css'
 import { useSearchParams } from 'react-router'
 import { enviosKeys, useEnvios } from '@/features/envios/api/envios.queries'
-import { obtenerEnvio } from '@/features/envios/api/envios.api'
-import { api } from '@/lib/api'
-import { ApiError } from '@/lib/http'
+import { listarSeguimiento, obtenerEnvio } from '@/features/envios/api/envios.api'
 
 const INTERVALO_MS = 120_000
-
-interface Punto {
-  lat: number | null
-  lng: number | null
-  estado: string
-  momento: string
-}
-
-async function ultimoPunto(id: string) {
-  try {
-    return await api<Punto>(`/envios/${id}/seguimiento/ultimo`)
-  } catch (error) {
-    if (error instanceof ApiError && error.status === 404) return null
-    throw error
-  }
-}
 
 export function MapaEnvio({ origen, destino, punto = null }: {
   origen: LatLngTuple
@@ -78,21 +60,23 @@ export function SeguimientoPage() {
   const activos = envios.data ?? []
   const id = activos.some((envio) => envio.id === seleccion) ? seleccion : activos[0]?.id ?? ''
   const detalle = useQuery({ queryKey: enviosKeys.detalle(id), queryFn: () => obtenerEnvio(id), enabled: !!id })
-  const ubicacion = useQuery({
-    queryKey: ['envios', 'ultima-ubicacion', id],
-    queryFn: () => ultimoPunto(id),
+  const seguimiento = useQuery({
+    queryKey: enviosKeys.seguimiento(id),
+    queryFn: () => listarSeguimiento(id),
     enabled: !!id,
     refetchInterval: INTERVALO_MS,
   })
   const envio = detalle.data
-  const ultimo = ubicacion.data
-  const error = envios.error ?? detalle.error ?? ubicacion.error
+  const historial = seguimiento.data ?? []
+  // La API ordena los puntos del más antiguo al más reciente.
+  const ultimo = historial.at(-1)
+  const error = envios.error ?? detalle.error ?? seguimiento.error
 
   return (
     <section className="space-y-5">
       <header>
         <h1 className="font-display text-3xl font-bold">Seguimiento de envíos</h1>
-        <p>La ubicación se consulta cada dos minutos. En desarrollo puede ser simulada.</p>
+        <p>El historial se actualiza cada dos minutos. En desarrollo puede incluir puntos simulados.</p>
       </header>
       {error && <p role="alert">{error.message}</p>}
       {envios.isPending ? <p>Cargando envíos…</p> : !activos.length && !envios.error && <p>No hay envíos en curso.</p>}
@@ -109,14 +93,26 @@ export function SeguimientoPage() {
           <p><strong>A · Origen:</strong> {envio.origen.texto}</p>
           <p><strong>B · Destino:</strong> {envio.destino.texto}</p>
           <p><strong>Unidad:</strong> {envio.vehiculoPlaca ?? 'Sin asignar'}</p>
-          <p>
-            {ubicacion.isPending ? 'Consultando ubicación…' : ultimo
-              ? `Último reporte: ${new Date(ultimo.momento).toLocaleString('es-HN')} · ${ultimo.estado}`
-              : 'Aún no hay puntos registrados.'}
-          </p>
+          {ultimo && <p>Último reporte: {new Date(ultimo.momento).toLocaleString('es-HN')} · {ultimo.estado}</p>}
           <MapaEnvio origen={[envio.origen.lat, envio.origen.lng]} destino={[envio.destino.lat, envio.destino.lng]}
             punto={ultimo?.lat != null && ultimo.lng != null ? [ultimo.lat, ultimo.lng] : null} />
           <p className="text-sm">La línea entre origen y destino no representa una ruta por carretera.</p>
+          <section aria-labelledby="historial-seguimiento">
+            <h2 id="historial-seguimiento" className="font-semibold">Historial de ubicaciones</h2>
+            {seguimiento.isPending && <p role="status">Consultando historial…</p>}
+            {seguimiento.isSuccess && !historial.length && <p>Aún no hay puntos registrados.</p>}
+            {!!historial.length && (
+              <ol className="ml-5 list-decimal space-y-1">
+                {[...historial].reverse().map((punto) => (
+                  <li key={punto.id}>
+                    <time dateTime={punto.momento}>{new Date(punto.momento).toLocaleString('es-HN')}</time>
+                    {' · '}{punto.estado}
+                    {punto.lat != null && punto.lng != null && ` · ${punto.lat.toFixed(5)}, ${punto.lng.toFixed(5)}`}
+                  </li>
+                ))}
+              </ol>
+            )}
+          </section>
         </div>
       )}
     </section>
