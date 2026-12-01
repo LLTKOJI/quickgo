@@ -11,7 +11,7 @@ namespace quickgo.API.Controllers;
 
 [ApiController]
 [Route("api/facturas")]
-[Authorize(Roles = "Admin,Despachador")]
+[Authorize(Roles = "Admin,Despachador", Policy = Politicas.EmpresaTransportista)]
 public class FacturasController : ControllerBase {
     private readonly IFacturaRepository _repository;
     private readonly IValidator<CreateFacturaRequestDto> _facturaValidator;

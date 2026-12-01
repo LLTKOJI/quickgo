@@ -3,13 +3,14 @@ using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 using quickgo.Application.Features.Identidad.DTOs;
 using quickgo.Application.Services;
+using quickgo.API.Security;
 using quickgo.Domain.Constants;
 
 namespace quickgo.API.Controllers;
 
 [ApiController]
 [Route("api/usuarios")]
-[Authorize(Roles = Roles.Admin)]
+[Authorize(Roles = Roles.Admin, Policy = Politicas.EmpresaTransportista)]
 public class UsuariosController : ApiControllerBase {
     private readonly UsuarioService _service;
     private readonly IValidator<CrearUsuarioRequest> _crearValidator;

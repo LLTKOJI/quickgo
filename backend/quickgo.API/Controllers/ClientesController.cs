@@ -2,6 +2,7 @@ using FluentValidation;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 using quickgo.Application.Features.Clientes.DTOs;
+using quickgo.API.Security;
 using quickgo.Application.Interfaces;
 using quickgo.Domain.entities;
 using quickgo.Domain.Constants;
@@ -10,7 +11,7 @@ namespace quickgo.API.Controllers;
 
 [ApiController]
 [Route("api/clientes")]
-[Authorize(Roles = Roles.AdminDespachador)]
+[Authorize(Roles = Roles.AdminDespachador, Policy = Politicas.EmpresaTransportista)]
 public class ClientesController : ControllerBase {
     private readonly IClienteRepository _repository;
     private readonly IValidator<ClienteRequestDto> _validator;
