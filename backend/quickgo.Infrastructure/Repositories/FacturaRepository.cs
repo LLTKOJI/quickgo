@@ -55,12 +55,9 @@ public class FacturaRepository : IFacturaRepository {
     }
 
     public async Task AgregarPagoAsync(Factura factura, Pago pago) {
-        await using var transaccion = await _context.Database.BeginTransactionAsync();
-
         await _context.Pagos.AddAsync(pago);
         _context.Facturas.Update(factura);
+        // EF guarda el pago y la factura juntos en su transacción implícita.
         await _context.SaveChangesAsync();
-
-        await transaccion.CommitAsync();
     }
 }

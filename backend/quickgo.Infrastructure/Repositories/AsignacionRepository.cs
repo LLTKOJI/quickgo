@@ -33,6 +33,31 @@ public class AsignacionRepository : IAsignacionRepository
         Guid conductorId,
         CancellationToken cancellationToken = default)
     {
+        var asignacionId = Guid.NewGuid();
+        var primerIntento = true;
+        return await _context.Database.CreateExecutionStrategy()
+            .ExecuteAsync(_ => EjecutarAsync(), cancellationToken);
+
+        async Task<CrearAsignacionResult> EjecutarAsync()
+        {
+            if (!primerIntento)
+            {
+                _context.ChangeTracker.Clear();
+                // Un fallo al confirmar no implica que PostgreSQL haya revertido.
+                if (await _context.AsignacionesVehiculoConductor.AnyAsync(
+                    item => item.Id == asignacionId && item.EmpresaId == empresaId, cancellationToken))
+                {
+                    return CrearAsignacionResult.Success;
+                }
+            }
+            primerIntento = false;
+            return await CrearEnTransaccionAsync(empresaId, vehiculoId, conductorId, asignacionId, cancellationToken);
+        }
+    }
+
+    private async Task<CrearAsignacionResult> CrearEnTransaccionAsync(
+        Guid empresaId, Guid vehiculoId, Guid conductorId, Guid asignacionId, CancellationToken cancellationToken)
+    {
         await using var transaction = await _context.Database.BeginTransactionAsync(cancellationToken);
 
         var vehiculo = await _context.Vehiculos.FirstOrDefaultAsync(
@@ -78,7 +103,7 @@ public class AsignacionRepository : IAsignacionRepository
         await _context.AsignacionesVehiculoConductor.AddAsync(
             new AsignacionVehiculoConductor
             {
-                Id = Guid.NewGuid(),
+                Id = asignacionId,
                 EmpresaId = empresaId,
                 VehiculoId = vehiculoId,
                 ConductorId = conductorId,

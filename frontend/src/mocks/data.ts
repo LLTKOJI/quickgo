@@ -2,6 +2,7 @@ import type { EnvioDetalle } from '@/features/envios/types'
 import type { Conductor } from '@/features/conductores/api/conductores.api'
 import type { Rol, Usuario } from '@/features/usuarios/types'
 import type { LoginResponse } from '@/features/login/types'
+import type { EstadoFactura, MetodoPago } from '@/features/facturas/api/facturas.api'
 import type {
   DireccionOpcion,
   MonedaOpcion,
@@ -358,4 +359,139 @@ export const pujas: PujaDetalle[] = [
   ...generarPujas(subastas[1], 3, null),
   ...generarPujas(subastas[2], 0, null),
   ...generarPujas(subastas[3], 6, null),
+]
+
+// ---------- Cotizaciones ----------
+
+export interface CotizacionDemo {
+  id: string
+  envioId: string
+  monto: number
+  monedaCodigo: string
+  validaHasta: string
+  aceptada: boolean
+}
+
+/** Cotizaciones de la empresa transportista de demostración. */
+export const cotizaciones: CotizacionDemo[] = [
+  {
+    id: 'c1000000-0000-4000-8000-000000000001',
+    envioId: envios[0].id,
+    monto: 33500,
+    monedaCodigo: 'HNL',
+    validaHasta: hours(72),
+    aceptada: false,
+  },
+  {
+    id: 'c1000000-0000-4000-8000-000000000002',
+    envioId: envios[1].id,
+    monto: 28000,
+    monedaCodigo: 'HNL',
+    validaHasta: hours(30),
+    aceptada: false,
+  },
+  {
+    id: 'c1000000-0000-4000-8000-000000000003',
+    envioId: envios[2].id,
+    monto: 19500,
+    monedaCodigo: 'HNL',
+    validaHasta: hours(-12),
+    aceptada: false,
+  },
+  {
+    id: 'c1000000-0000-4000-8000-000000000004',
+    envioId: envios[3].id,
+    monto: 12200,
+    monedaCodigo: 'HNL',
+    validaHasta: hours(-48),
+    aceptada: true,
+  },
+  {
+    id: 'c1000000-0000-4000-8000-000000000005',
+    envioId: envios[4].id,
+    monto: 9400,
+    monedaCodigo: 'HNL',
+    validaHasta: hours(48),
+    aceptada: false,
+  },
+  {
+    id: 'c1000000-0000-4000-8000-000000000006',
+    envioId: envios[5].id,
+    monto: 20800,
+    monedaCodigo: 'HNL',
+    validaHasta: hours(-100),
+    aceptada: true,
+  },
+  {
+    id: 'c1000000-0000-4000-8000-000000000007',
+    envioId: envios[6].id,
+    monto: 15100,
+    monedaCodigo: 'HNL',
+    validaHasta: hours(18),
+    aceptada: false,
+  },
+]
+
+// ---------- Facturas y pagos ----------
+
+export interface PagoDemo {
+  id: string
+  metodo: MetodoPago
+  monto: number
+  fechaPago: string
+}
+
+export interface FacturaDemo {
+  id: string
+  envioId: string
+  monto: number
+  monedaCodigo: string
+  estado: EstadoFactura
+  fechaEmision: string
+  pagos: PagoDemo[]
+}
+
+/** Facturas históricas de la empresa transportista de demostración. */
+export const facturas: FacturaDemo[] = [
+  {
+    id: 'f1a2b3c4-0000-4000-8000-000000000001',
+    envioId: '0340f1a0-0000-4000-8000-000000000008',
+    monto: 18500,
+    monedaCodigo: 'HNL',
+    estado: 'Pendiente',
+    fechaEmision: hours(-72),
+    pagos: [
+      {
+        id: 'a1b2c3d4-0000-4000-8000-000000000001',
+        metodo: 'Efectivo',
+        monto: 5000,
+        fechaPago: hours(-48),
+      },
+    ],
+  },
+  {
+    id: 'f2b3c4d5-0000-4000-8000-000000000002',
+    envioId: '0332c4b0-0000-4000-8000-000000000009',
+    monto: 9800,
+    monedaCodigo: 'HNL',
+    estado: 'Pendiente',
+    fechaEmision: hours(-96),
+    pagos: [],
+  },
+  {
+    id: 'f3c4d5e6-0000-4000-8000-000000000003',
+    envioId: '0328d5c0-0000-4000-8000-000000000010',
+    monto: 12400,
+    monedaCodigo: 'HNL',
+    estado: 'Pagada',
+    fechaEmision: hours(-240),
+    pagos: [
+      {
+        id: 'b2c3d4e5-0000-4000-8000-000000000002',
+        metodo: 'Transferencia',
+        monto: 12400,
+        fechaPago: hours(-200),
+      },
+    ],
+  },
 ]

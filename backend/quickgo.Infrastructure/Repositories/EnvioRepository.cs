@@ -1,4 +1,5 @@
 using Microsoft.EntityFrameworkCore;
+using quickgo.Application.Features.Envios.DTOs;
 using quickgo.Application.Interfaces;
 using quickgo.Domain.entities;
 using quickgo.Domain.Enums;
@@ -107,6 +108,104 @@ public class EnvioRepository : IEnvioRepository
         _context.Cotizaciones.AsNoTracking()
             .Where(c => c.EmpresaId == empresaId && c.EnvioId == envioId)
             .OrderBy(c => c.ValidaHasta).ToListAsync(ct);
+
+    public async Task<(List<CotizacionListadoItemResponse> Items, int Total)> ListarCotizacionesGlobalAsync(
+        Guid empresaId, EstadoCotizacion? estado, int pagina, int tamanoPagina, CancellationToken ct = default)
+    {
+        var ahora = DateTimeOffset.UtcNow;
+        var consulta = _context.Cotizaciones.AsNoTracking().Where(c => c.EmpresaId == empresaId);
+        consulta = estado switch
+        {
+            EstadoCotizacion.Aceptada => consulta.Where(c => c.Aceptada),
+            EstadoCotizacion.Vencida => consulta.Where(c => !c.Aceptada && c.ValidaHasta < ahora),
+            EstadoCotizacion.Vigente => consulta.Where(c => !c.Aceptada && c.ValidaHasta >= ahora),
+            _ => consulta
+        };
+
+        var total = await consulta.CountAsync(ct);
+        var paginaActual = pagina < 1 ? 1 : pagina;
+        var tamano = Math.Clamp(tamanoPagina, 1, 100);
+        var cotizaciones = await consulta
+            .OrderBy(c => c.ValidaHasta).ThenBy(c => c.Id)
+            .Skip((paginaActual - 1) * tamano)
+            .Take(tamano)
+            .ToListAsync(ct);
+
+        if (cotizaciones.Count == 0) return (new(), total);
+
+        var envioIds = cotizaciones.Select(c => c.EnvioId).Distinct().ToList();
+        var envios = (await _context.Envios.AsNoTracking()
+                .Where(e => e.EmpresaId == empresaId && envioIds.Contains(e.Id))
+                .ToListAsync(ct))
+            .ToDictionary(e => e.Id);
+
+        var clienteIds = envios.Values.Select(e => e.ClienteId).Distinct().ToList();
+        var clientes = (await _context.Clientes.AsNoTracking()
+                .Where(c => c.EmpresaId == empresaId && clienteIds.Contains(c.Id))
+                .ToListAsync(ct))
+            .ToDictionary(c => c.Id);
+
+        var direccionIds = envios.Values
+            .SelectMany(e => new[] { e.OrigenDireccionId, e.DestinoDireccionId })
+            .Distinct().ToList();
+        var direcciones = (await _context.Direcciones.AsNoTracking()
+                .Where(d => d.EmpresaId == empresaId && direccionIds.Contains(d.Id))
+                .ToListAsync(ct))
+            .ToDictionary(d => d.Id);
+
+        var ciudadIds = direcciones.Values.Select(d => d.CiudadId).Distinct().ToList();
+        var ciudades = (await _context.Ciudades.AsNoTracking()
+                .Where(c => ciudadIds.Contains(c.Id))
+                .ToListAsync(ct))
+            .ToDictionary(c => c.Id);
+
+        var items = cotizaciones.Select(c =>
+        {
+            envios.TryGetValue(c.EnvioId, out var envio);
+            Cliente? cliente = null;
+            Direccion? origen = null;
+            Direccion? destino = null;
+            if (envio is not null)
+            {
+                clientes.TryGetValue(envio.ClienteId, out cliente);
+                direcciones.TryGetValue(envio.OrigenDireccionId, out origen);
+                direcciones.TryGetValue(envio.DestinoDireccionId, out destino);
+            }
+            var ciudadOrigen = origen is not null && ciudades.TryGetValue(origen.CiudadId, out var co) ? co : null;
+            var ciudadDestino = destino is not null && ciudades.TryGetValue(destino.CiudadId, out var cd) ? cd : null;
+
+            return new CotizacionListadoItemResponse
+            {
+                Id = c.Id,
+                EnvioId = c.EnvioId,
+                Monto = c.Monto,
+                MonedaCodigo = c.MonedaCodigo,
+                ValidaHasta = c.ValidaHasta,
+                Aceptada = c.Aceptada,
+                Vencida = !c.Aceptada && c.ValidaHasta < ahora,
+                Estado = c.Aceptada
+                    ? EstadoCotizacion.Aceptada
+                    : c.ValidaHasta < ahora ? EstadoCotizacion.Vencida : EstadoCotizacion.Vigente,
+                ClienteNombre = NombreCliente(cliente),
+                OrigenTexto = TextoDireccion(origen, ciudadOrigen),
+                DestinoTexto = TextoDireccion(destino, ciudadDestino),
+                EstadoEnvio = envio?.Estado ?? EstadoEnvio.Pendiente,
+                FechaProgramada = envio?.FechaProgramada ?? default
+            };
+        }).ToList();
+
+        return (items, total);
+    }
+
+    private static string NombreCliente(Cliente? c) => c is null
+        ? string.Empty
+        : string.Join(" ", new[] { c.PrimerNombre, c.SegundoNombre, c.PrimerApellido, c.SegundoApellido }
+            .Where(s => !string.IsNullOrWhiteSpace(s)));
+
+    private static string TextoDireccion(Direccion? d, Ciudad? ciudad) => d is null
+        ? string.Empty
+        : string.Join(", ", new[] { d.CallePrincipal, d.ColoniaSector, ciudad?.Nombre }
+            .Where(s => !string.IsNullOrWhiteSpace(s)));
 
     public Task<Cotizacion?> GetCotizacionAsync(Guid empresaId, Guid envioId, Guid cotizacionId, CancellationToken ct = default) =>
         _context.Cotizaciones.FirstOrDefaultAsync(c => c.EmpresaId == empresaId && c.EnvioId == envioId && c.Id == cotizacionId, ct);

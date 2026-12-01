@@ -38,6 +38,10 @@
   --color-ruta: #166b40;
   --color-alerta: #b93228;
   --color-info: #1d5fb8;
+  /* Variantes de texto para fondos oscuros (>= 4.5:1 sobre asfalto-2). */
+  --color-ruta-claro: #81c995;
+  --color-alerta-claro: #f28b82;
+  --color-info-claro: #8ab4f8;
 
   /* Familias */
   --font-display: 'Archivo', ui-sans-serif, system-ui, sans-serif;
@@ -82,5 +86,25 @@
 
   :focus-visible {
     @apply outline-2 outline-offset-2 outline-info;
+  }
+}
+
+/*
+ * Modo oscuro: las superficies que cambian a asfalto/asfalto-2 usan los
+ * tokens inversos (papel/linea). asfalto-3 solo es válido sobre superficies
+ * claras (papel/blanco), por eso no se aplica dentro de una fila oscura.
+ */
+@media (prefers-color-scheme: dark) {
+  :is([class~='dark:bg-asfalto'], [class~='dark:bg-asfalto-2']) {
+    color: var(--color-papel);
+  }
+
+  :is([class~='dark:bg-asfalto'], [class~='dark:bg-asfalto-2']) tbody td.text-asfalto {
+    color: var(--color-papel);
+  }
+
+  :is([class~='dark:bg-asfalto'], [class~='dark:bg-asfalto-2']) tbody .text-asfalto-3,
+  :is([class~='dark:bg-asfalto'], [class~='dark:bg-asfalto-2']) > .text-asfalto-3 {
+    color: var(--color-linea);
   }
 }

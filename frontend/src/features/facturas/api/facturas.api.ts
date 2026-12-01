@@ -2,7 +2,7 @@ import { api } from '@/lib/api'
 
 export type EstadoFactura = 'Pendiente' | 'Pagada'
 export const METODOS_PAGO = ['Efectivo', 'Transferencia', 'Tarjeta'] as const
-type MetodoPago = (typeof METODOS_PAGO)[number]
+export type MetodoPago = (typeof METODOS_PAGO)[number]
 
 export interface Factura {
   id: string

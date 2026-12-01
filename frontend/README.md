@@ -24,8 +24,9 @@ Abre http://localhost:5173. El proxy de Vite pasa `/api` al backend en http://lo
 
 - **Transportista:** desde Envíos, registra un cliente y dos direcciones si no existen. Crea y asigna el envío a un conductor activo y a una unidad con seguro vigente. Inicia el recorrido para verlo en Seguimiento.
 - **Contratante:** registra dos direcciones, publica una subasta y revisa las pujas. Para pujar desde otra empresa, usa un transportista con vehículo del tipo solicitado, seguro vigente y conductor activo.
-- **Seguimiento:** consulta cada dos minutos el último punto que devuelve la API. En Development puede provenir de una simulación; no es GPS real y la línea del mapa no es una ruta por carretera.
-- **Mi viaje (`/mi-viaje`):** solo para el rol Conductor de un transportista. Desde el panel o el menú, abre el envío en curso o la próxima asignación. El mapa Leaflet 1.9.4 muestra origen y destino en línea recta. Con un envío asignado, pulsa **Iniciar viaje**; con uno en curso, pulsa **Completar entrega**.
+- **Seguimiento:** selecciona un envío en curso para ver sus reportes del más reciente al más antiguo y el último punto en el mapa, si tiene coordenadas. El historial se actualiza cada dos minutos y en Development puede incluir puntos simulados. La línea del mapa no es una ruta por carretera.
+- **Mi viaje (`/mi-viaje`):** solo para el rol Conductor de un transportista. Desde el panel o el menú, abre el envío en curso o la próxima asignación. Con un envío asignado, pulsa **Iniciar viaje**. Con uno en curso, pulsa **Reportar ubicación** y autoriza al navegador para enviar un único punto; no hay rastreo en segundo plano. Requiere HTTPS o localhost. Cuando llegues, pulsa **Completar entrega**.
+- **Cancelar un envío:** desde el detalle, si tu rol y el estado del envío lo permiten, pulsa **Cancelar envío** y confirma en el diálogo. **Volver** y `Esc` lo cierran sin cambiar el envío.
 
 ## Estructura y flujo
 
@@ -51,4 +52,4 @@ pnpm run test
 pnpm run build
 ```
 
-Las pruebas de frontend usan respuestas simuladas. La verificación de navegador con PostgreSQL para esta integración queda pendiente mientras Podman y la API estén apagados.
+Las pruebas automatizadas de frontend usan respuestas simuladas. El reporte, su lectura en el historial y el diálogo de cancelación también se probaron en navegador con Vite y la API local sobre PostgreSQL. Las coordenadas de esa prueba se simularon en el navegador; no se verificó un dispositivo GPS físico.

@@ -20,4 +20,6 @@ COPY --from=build /app/publish/ ./
 ENV ASPNETCORE_HTTP_PORTS=8080
 EXPOSE 8080
 USER $APP_UID
+HEALTHCHECK --interval=5s --timeout=3s --start-period=10s --retries=12 \
+    CMD wget -q -O /dev/null "http://127.0.0.1:${PORT:-8080}/health" || exit 1
 ENTRYPOINT ["dotnet", "quickgo.API.dll"]

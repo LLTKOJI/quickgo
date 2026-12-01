@@ -1,5 +1,9 @@
-import { describe, expect, it } from 'vitest'
+import { createElement } from 'react'
+import { render, screen } from '@testing-library/react'
+import { afterEach, describe, expect, it } from 'vitest'
+import { createMemoryRouter, RouterProvider } from 'react-router'
 import type { RouteObject } from 'react-router'
+import { clearSession, saveSession } from '@/lib/session'
 import { router } from './router'
 
 // Prueba de regresión del merge: ninguna ruta puede perderse ni duplicarse,
@@ -35,10 +39,11 @@ const ESPERADAS = [
   '/direcciones',
   '/mi-empresa',
   '/facturas',
+  '/cotizaciones',
 ]
 
 /** Rutas del menú aún sin pantalla propia: usan PlaceholderPage. */
-const PLACEHOLDERS = ['/cotizaciones']
+const PLACEHOLDERS: string[] = []
 
 function recolectar(rutas: RouteObject[], acc: RouteObject[] = []): RouteObject[] {
   for (const ruta of rutas) {
@@ -65,6 +70,10 @@ function tieneComponenteDiferido(elemento: unknown): boolean {
 
 const conPath = recolectar(router.routes as RouteObject[]).filter((ruta) => ruta.path)
 
+afterEach(() => {
+  clearSession()
+})
+
 describe('router', () => {
   it('define todas las rutas esperadas sin duplicados', () => {
     const paths = conPath.map((ruta) => ruta.path)
@@ -82,5 +91,26 @@ describe('router', () => {
       if (PLACEHOLDERS.includes(ruta.path)) continue
       expect(tieneComponenteDiferido(ruta.element), `la ruta ${ruta.path} no es diferida`).toBe(true)
     }
+  })
+
+  it('redirige a /panel a un Admin de empresa Contratante que entra directo a /facturas', async () => {
+    saveSession({
+      token: 't',
+      expiraEn: new Date(Date.now() + 3_600_000).toISOString(),
+      nombreCompleto: 'Admin Contratante',
+      rol: 'Admin',
+      tipoEmpresa: 'Contratante',
+    })
+    const facturas = conPath.find((ruta) => ruta.path === '/facturas')
+    expect(facturas).toBeDefined()
+    const memoria = createMemoryRouter([
+      facturas!,
+      { path: '/panel', element: createElement('div', null, 'Panel de prueba') },
+    ], { initialEntries: ['/facturas'] })
+
+    render(createElement(RouterProvider, { router: memoria }))
+
+    expect(await screen.findByText('Panel de prueba')).toBeInTheDocument()
+    expect(memoria.state.location.pathname).toBe('/panel')
   })
 })

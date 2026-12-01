@@ -3,10 +3,10 @@ import { cn } from '@/lib/cn'
 export type StatusTone = 'ruta' | 'entregado' | 'pujando' | 'alerta' | 'neutro'
 
 const tones: Record<StatusTone, { chip: string; dot: string }> = {
-  ruta: { chip: 'bg-info/10 text-info', dot: 'bg-info' },
-  entregado: { chip: 'bg-ruta/10 text-ruta', dot: 'bg-ruta' },
+  ruta: { chip: 'bg-info/10 text-info dark:text-info-claro', dot: 'bg-info' },
+  entregado: { chip: 'bg-ruta/10 text-ruta dark:text-ruta-claro', dot: 'bg-ruta' },
   pujando: { chip: 'bg-ambar-claro text-ambar-texto', dot: 'bg-ambar' },
-  alerta: { chip: 'bg-alerta/10 text-alerta', dot: 'bg-alerta' },
+  alerta: { chip: 'bg-alerta/10 text-alerta dark:text-alerta-claro', dot: 'bg-alerta' },
   neutro: { chip: 'bg-linea text-asfalto-2', dot: 'bg-asfalto-3' },
 }
 

@@ -3,6 +3,8 @@ import { zodResolver } from '@hookform/resolvers/zod'
 import { useForm } from 'react-hook-form'
 import { Link, useParams } from 'react-router'
 import { z } from 'zod'
+import { useState } from 'react'
+import { ConfirmDialog } from '@/components/ui/ConfirmDialog'
 import { api } from '@/lib/api'
 import { getSession } from '@/lib/session'
 import { listarConductoresActivos, listarMonedas } from '@/features/subastas/api/catalogos.api'
@@ -28,12 +30,15 @@ const cotizacionSchema = z.object({
 
 export function EnvioDetallePage({ editar = false }: { editar?: boolean }) {
   const { id = '' } = useParams()
+  const [envioPorCancelar, setEnvioPorCancelar] = useState<string | null>(null)
   const queryClient = useQueryClient()
   const asignacion = useForm({ resolver: zodResolver(asignacionSchema), mode: 'onChange',
     defaultValues: { vehiculoId: '', conductorId: '', costoExterno: '' } })
   const cotizacionForm = useForm({ resolver: zodResolver(cotizacionSchema), mode: 'onChange',
     defaultValues: { monto: '', monedaCodigo: '', validaHasta: '' } })
-  const gestiona = ['Admin', 'Despachador'].includes(getSession()?.rol ?? '')
+  const rol = getSession()?.rol ?? ''
+  const gestiona = ['Admin', 'Despachador'].includes(rol)
+  const puedeVerCotizaciones = ['Admin', 'Despachador', 'Conductor'].includes(rol)
   const detalle = useQuery({ queryKey: enviosKeys.detalle(id), queryFn: () => obtenerEnvio(id), enabled: !!id })
   const envio = detalle.data
   const esPendiente = envio?.estado === 'Pendiente'
@@ -44,7 +49,7 @@ export function EnvioDetallePage({ editar = false }: { editar?: boolean }) {
   const cotizaciones = useQuery({
     queryKey: ['envios', 'cotizaciones', id],
     queryFn: () => api<Cotizacion[]>(`/envios/${id}/cotizaciones`),
-    enabled: !!envio && !editar,
+    enabled: !!envio && !editar && puedeVerCotizaciones,
   })
   const cambio = useMutation({
     mutationFn: ({ ruta, method = 'PATCH', body }: Cambio) => api(`/envios/${id}/${ruta}`, { method, body }),
@@ -54,7 +59,10 @@ export function EnvioDetallePage({ editar = false }: { editar?: boolean }) {
   if (detalle.error) return <p role="alert">{detalle.error.message}</p>
   if (!envio) return <p>Cargando envío…</p>
   if (editar) return esPendiente ? <EnvioForm key={id} envio={envio} /> : <p>Solo se pueden editar envíos pendientes.</p>
-  const error = cambio.error ?? vehiculos.error ?? conductores.error ?? cotizaciones.error ?? monedas.error
+  const confirmaCancelacion = envioPorCancelar === id
+  const cancelando = cambio.variables?.ruta === 'cancelar'
+  const error = (confirmaCancelacion && cancelando ? null : cambio.error)
+    ?? vehiculos.error ?? conductores.error ?? (puedeVerCotizaciones ? cotizaciones.error : null) ?? monedas.error
   const unidades = vehiculos.data?.filter((vehiculo) => vehiculo.seguroVigente && vehiculo.estado !== 'Baja') ?? []
 
   return (
@@ -71,7 +79,7 @@ export function EnvioDetallePage({ editar = false }: { editar?: boolean }) {
         <div className="flex flex-wrap gap-3">
           {gestiona && esPendiente && <Link className={boton} to={`/envios/${id}/editar`}>Editar</Link>}
           {gestiona && cotizable && <button className={boton} type="button" disabled={cambio.isPending}
-            onClick={() => window.confirm('¿Cancelar el envío?') && cambio.mutate({ ruta: 'cancelar' })}>Cancelar envío</button>}
+            onClick={() => setEnvioPorCancelar(id)}>Cancelar envío</button>}
           {envio.estado === 'Asignado' && <button className={boton} type="button" disabled={cambio.isPending}
             onClick={() => cambio.mutate({ ruta: 'estado', body: { estado: 'EnCurso' } })}>Iniciar recorrido</button>}
           {envio.estado === 'EnCurso' && <>
@@ -104,36 +112,53 @@ export function EnvioDetallePage({ editar = false }: { editar?: boolean }) {
           </ul>}
         </form>
       )}
-      <section className="space-y-3 rounded-control border border-linea bg-blanco p-4">
-        <h2 className="font-semibold">Cotizaciones</h2>
-        {cotizaciones.isPending ? <p>Cargando…</p> : !cotizaciones.data?.length && !cotizaciones.error && <p>No hay cotizaciones.</p>}
-        {cotizaciones.data?.map((cotizacion) => (
-          <div key={cotizacion.id} className="flex flex-wrap items-center gap-3">
-            <span>{cotizacion.monto} {cotizacion.monedaCodigo} · {cotizacion.aceptada ? 'Aceptada' : cotizacion.vencida ? 'Vencida' : `Válida hasta ${new Date(cotizacion.validaHasta).toLocaleString('es-HN')}`}</span>
-            {gestiona && !cotizacion.aceptada && !cotizacion.vencida && !cotizaciones.data.some((c) => c.aceptada) &&
-              <button type="button" className={boton} disabled={cambio.isPending}
-                onClick={() => cambio.mutate({ ruta: `cotizaciones/${cotizacion.id}/aceptar` })}>Aceptar</button>}
-          </div>
-        ))}
-        {gestiona && cotizable && (
-          <form noValidate className="flex flex-wrap items-end gap-3" onSubmit={cotizacionForm.handleSubmit((valores) => {
-            cambio.mutate({ ruta: 'cotizaciones', method: 'POST', body: { monto: Number(valores.monto),
-              monedaCodigo: valores.monedaCodigo, validaHasta: new Date(valores.validaHasta).toISOString() } },
-            { onSuccess: () => cotizacionForm.reset() })
-          })}>
-            <label className="grid">Monto<input {...cotizacionForm.register('monto')} className={campo} type="number" min="0.01" step="any" /></label>
-            <label className="grid">Moneda<select {...cotizacionForm.register('monedaCodigo')} className={campo}>
-              <option value="">Selecciona</option>
-              {monedas.data?.map((m) => <option key={m.codigo} value={m.codigo}>{m.codigo}</option>)}
-            </select></label>
-            <label className="grid">Válida hasta<input {...cotizacionForm.register('validaHasta')} className={campo} type="datetime-local" /></label>
-            <button className={boton} disabled={cambio.isPending || !monedas.data?.length}>Agregar cotización</button>
-            {!!Object.keys(cotizacionForm.formState.errors).length && <ul role="alert" className="w-full">
-              {Object.entries(cotizacionForm.formState.errors).map(([nombre, e]) => <li key={nombre}>{e.message}</li>)}
-            </ul>}
-          </form>
-        )}
-      </section>
+      {puedeVerCotizaciones && (
+        <section className="space-y-3 rounded-control border border-linea bg-blanco p-4">
+          <h2 className="font-semibold">Cotizaciones</h2>
+          {cotizaciones.isPending ? <p>Cargando…</p> : !cotizaciones.data?.length && !cotizaciones.error && <p>No hay cotizaciones.</p>}
+          {cotizaciones.data?.map((cotizacion) => (
+            <div key={cotizacion.id} className="flex flex-wrap items-center gap-3">
+              <span>{cotizacion.monto} {cotizacion.monedaCodigo} · {cotizacion.aceptada ? 'Aceptada' : cotizacion.vencida ? 'Vencida' : `Válida hasta ${new Date(cotizacion.validaHasta).toLocaleString('es-HN')}`}</span>
+              {gestiona && !cotizacion.aceptada && !cotizacion.vencida && !cotizaciones.data.some((c) => c.aceptada) &&
+                <button type="button" className={boton} disabled={cambio.isPending}
+                  onClick={() => cambio.mutate({ ruta: `cotizaciones/${cotizacion.id}/aceptar` })}>Aceptar</button>}
+            </div>
+          ))}
+          {gestiona && cotizable && (
+            <form noValidate className="flex flex-wrap items-end gap-3" onSubmit={cotizacionForm.handleSubmit((valores) => {
+              cambio.mutate({ ruta: 'cotizaciones', method: 'POST', body: { monto: Number(valores.monto),
+                monedaCodigo: valores.monedaCodigo, validaHasta: new Date(valores.validaHasta).toISOString() } },
+              { onSuccess: () => cotizacionForm.reset() })
+            })}>
+              <label className="grid">Monto<input {...cotizacionForm.register('monto')} className={campo} type="number" min="0.01" step="any" /></label>
+              <label className="grid">Moneda<select {...cotizacionForm.register('monedaCodigo')} className={campo}>
+                <option value="">Selecciona</option>
+                {monedas.data?.map((m) => <option key={m.codigo} value={m.codigo}>{m.codigo}</option>)}
+              </select></label>
+              <label className="grid">Válida hasta<input {...cotizacionForm.register('validaHasta')} className={campo} type="datetime-local" /></label>
+              <button className={boton} disabled={cambio.isPending || !monedas.data?.length}>Agregar cotización</button>
+              {!!Object.keys(cotizacionForm.formState.errors).length && <ul role="alert" className="w-full">
+                {Object.entries(cotizacionForm.formState.errors).map(([nombre, e]) => <li key={nombre}>{e.message}</li>)}
+              </ul>}
+            </form>
+          )}
+        </section>
+      )}
+      <ConfirmDialog
+        open={confirmaCancelacion}
+        title="¿Cancelar el envío?"
+        tone="danger"
+        confirmLabel="Sí, cancelar envío"
+        loading={cancelando && cambio.isPending}
+        error={cancelando ? cambio.error?.message : null}
+        onCancel={() => {
+          if (cancelando) cambio.reset()
+          setEnvioPorCancelar(null)
+        }}
+        onConfirm={() => cambio.mutate({ ruta: 'cancelar' }, { onSuccess: () => setEnvioPorCancelar(null) })}
+      >
+        <p>El envío quedará cancelado y no se podrá reactivar.</p>
+      </ConfirmDialog>
     </section>
   )
 }
