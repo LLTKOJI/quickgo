@@ -189,7 +189,7 @@ public class SubastaRepository : ISubastaRepository {
     public Task SaveChangesAsync() => _context.SaveChangesAsync();
 
     public Task<Subasta?> GetByIdConDetalleAsync(Guid empresaId, Guid id) =>
-        _context.Subastas.Include(s => s.TipoVehiculo).Include(s => s.OrigenDireccion).ThenInclude(d => d!.Ciudad)
+        _context.Subastas.Include(s => s.Empresa).Include(s => s.TipoVehiculo).Include(s => s.OrigenDireccion).ThenInclude(d => d!.Ciudad)
             .Include(s => s.DestinoDireccion).ThenInclude(d => d!.Ciudad)
             .FirstOrDefaultAsync(s => s.Id == id && s.EmpresaId == empresaId);
 
@@ -245,9 +245,9 @@ public class SubastaRepository : ISubastaRepository {
         var envio = new Envio
         {
             Id = envioId, EmpresaId = empresaGanadora, ClienteId = cliente.Id, SubastaId = subasta.Id,
-            OrigenDireccionId = origenCopia.Id, DestinoDireccionId = destinoCopia.Id, VehiculoId = null, ConductorId = ganadora.ConductorId,
+            OrigenDireccionId = origenCopia.Id, DestinoDireccionId = destinoCopia.Id, VehiculoId = null, ConductorId = null,
             TipoServicio = TipoServicio.Carga, Estado = EstadoEnvio.Pendiente, PesoKg = subasta.PesoKg, VolumenM3 = subasta.VolumenM3,
-            FechaProgramada = DateTimeOffset.UtcNow, Tarifa = ganadora.Monto, CostoExterno = 0
+            FechaProgramada = subasta.FechaCierre, Tarifa = ganadora.Monto, CostoExterno = 0
         };
         _context.Envios.Add(envio);
 
