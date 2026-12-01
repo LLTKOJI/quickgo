@@ -9,6 +9,8 @@ namespace quickgo.Application.Services;
 
 /// <summary>B1-03: gestion de usuarios de la empresa del administrador.</summary>
 public class UsuarioService {
+    private const string MensajeConductor = "Los conductores se registran desde la sección Conductores";
+
     private readonly IUsuarioRepository _usuarios;
     private readonly IRolRepository _roles;
     private readonly IEmpresaRepository _empresas;
@@ -82,7 +84,8 @@ public class UsuarioService {
             return NoExiste();
         }
 
-        var rol = await ValidarRolAsync(empresaId, request.RolId);
+        var rol = await ValidarRolAsync(empresaId, request.RolId,
+            permitirConductor: usuario.Rol?.Nombre == Roles.Conductor);
         if (rol.Error is not null) {
             return Resultado<UsuarioResponse>.Invalido("RolId", rol.Mensaje!);
         }
@@ -129,10 +132,15 @@ public class UsuarioService {
         return Resultado<UsuarioResponse>.Ok(usuario.ToResponse());
     }
 
-    private async Task<(Rol? Rol, string? Error, string? Mensaje)> ValidarRolAsync(Guid empresaId, Guid rolId) {
+    private async Task<(Rol? Rol, string? Error, string? Mensaje)> ValidarRolAsync(
+        Guid empresaId, Guid rolId, bool permitirConductor = false) {
         var rol = await _roles.GetByIdAsync(rolId);
         if (rol is null) {
             return (null, "rol", "El rol no existe.");
+        }
+
+        if (rol.Nombre == Roles.Conductor && !permitirConductor) {
+            return (rol, "RolId", MensajeConductor);
         }
 
         var empresa = await _empresas.GetByIdAsync(empresaId);

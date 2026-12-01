@@ -2,6 +2,7 @@ using Microsoft.EntityFrameworkCore;
 using quickgo.Application.Common;
 using quickgo.Application.Features.Identidad.DTOs;
 using quickgo.Domain.Constants;
+using quickgo.Domain.entities;
 using quickgo.Domain.enums;
 
 namespace quickgo.Tests;
@@ -149,6 +150,73 @@ public class IdentidadTests {
     }
 
     [Fact]
+    public async Task CrearUsuario_Conductor_Responde400ConMensajeDelFlujoDeConductores() {
+        var s = _entorno.Servicios(Entorno.Tenant(Entorno.EmpresaA, Roles.Admin));
+
+        var r = await s.Usuarios.CrearAsync(Crear("conductor.nuevo@a.hn", Roles.Conductor));
+
+        Assert.Equal(TipoError.Validacion, r.Error);
+        Assert.Equal(MensajeConductor, r.Detalle);
+        Assert.False(await s.Db.Usuarios.AnyAsync(u => u.Email == "conductor.nuevo@a.hn"));
+    }
+
+    [Fact]
+    public async Task EditarUsuario_Conductor_Responde400YNoCambiaElRol() {
+        var s = _entorno.Servicios(Entorno.Tenant(Entorno.EmpresaA, Roles.Admin));
+        var usuario = _entorno.NuevoUsuario(Entorno.EmpresaA, Roles.Despachador, "despacho@a.hn");
+        s.Db.Usuarios.Add(usuario);
+        await s.Db.SaveChangesAsync();
+
+        var r = await s.Usuarios.ActualizarAsync(usuario.Id,
+            new ActualizarUsuarioRequest("Nombre", null, "Apellido", null, null,
+                Entorno.IdRol(Roles.Conductor)));
+
+        Assert.Equal(TipoError.Validacion, r.Error);
+        Assert.Equal(MensajeConductor, r.Detalle);
+        Assert.Equal(Entorno.IdRol(Roles.Despachador),
+            (await s.Db.Usuarios.SingleAsync(u => u.Id == usuario.Id)).RolId);
+    }
+
+    [Fact]
+    public async Task CrearUsuario_AdminYDespachador_SiguenFuncionando() {
+        var s = _entorno.Servicios(Entorno.Tenant(Entorno.EmpresaA, Roles.Admin));
+
+        var admin = await s.Usuarios.CrearAsync(Crear("admin.nuevo@a.hn", Roles.Admin));
+        var despachador = await s.Usuarios.CrearAsync(Crear("despacho.nuevo@a.hn", Roles.Despachador));
+
+        Assert.True(admin.Exito);
+        Assert.True(despachador.Exito);
+        Assert.Equal(Entorno.IdRol(Roles.Admin), admin.Valor!.RolId);
+        Assert.Equal(Entorno.IdRol(Roles.Despachador), despachador.Valor!.RolId);
+    }
+
+    [Fact]
+    public async Task EditarConductorExistente_SinCambiarRol_SigueFuncionando() {
+        var s = _entorno.Servicios(Entorno.Tenant(Entorno.EmpresaA, Roles.Admin));
+        var usuario = _entorno.NuevoUsuario(Entorno.EmpresaA, Roles.Conductor, "conductor@a.hn");
+        var perfil = new Conductor {
+            Id = usuario.Id,
+            EmpresaId = Entorno.EmpresaA,
+            TipoConductor = TipoConductor.Interno,
+            Licencia = "LIC-2027-0001",
+            VenceLicencia = new DateOnly(2030, 12, 31),
+            Estado = EstadoConductor.Activo
+        };
+        s.Db.Usuarios.Add(usuario);
+        s.Db.Conductores.Add(perfil);
+        await s.Db.SaveChangesAsync();
+
+        var r = await s.Usuarios.ActualizarAsync(usuario.Id,
+            new ActualizarUsuarioRequest("Cambiado", null, "Apellido", null, "9999-0000",
+                Entorno.IdRol(Roles.Conductor)));
+
+        Assert.True(r.Exito);
+        Assert.Equal("Cambiado", r.Valor!.PrimerNombre);
+        Assert.Equal(Entorno.IdRol(Roles.Conductor), r.Valor.RolId);
+        Assert.True(await s.Db.Conductores.AnyAsync(c => c.Id == usuario.Id));
+    }
+
+    [Fact]
     public async Task CrearUsuario_EmailDuplicadoEnOtraEmpresa_Responde409() {
         var b = _entorno.Servicios(Entorno.Tenant(Entorno.EmpresaB, Roles.Admin));
         b.Db.Usuarios.Add(_entorno.NuevoUsuario(Entorno.EmpresaB, Roles.Admin, "repetido@x.hn"));
@@ -210,6 +278,8 @@ public class IdentidadTests {
 
         Assert.Equal(new[] { "Admin", "Conductor", "Contratante", "Despachador" }, roles.Select(r => r.Nombre));
     }
+
+    private const string MensajeConductor = "Los conductores se registran desde la sección Conductores";
 
     private static CrearUsuarioRequest Crear(string email, string rol) =>
         new("Nuevo", null, "Usuario", null, null, email, "Secreta123", Entorno.IdRol(rol));
