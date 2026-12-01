@@ -61,7 +61,7 @@ export default function EnviosLista() {
           <Button variant="secondary" onClick={() => void envios.refetch()}>Reintentar</Button>
         </div>
       ) : (
-        <div className="overflow-x-auto rounded-xl border border-linea bg-blanco shadow-sm dark:bg-asfalto-2">
+        <div className="overflow-x-auto rounded-card border border-linea bg-blanco shadow-sm">
           <Table>
             <TableHead>
               <TableHeaderCell>Código</TableHeaderCell>

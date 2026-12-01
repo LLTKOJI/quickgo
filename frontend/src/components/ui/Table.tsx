@@ -4,7 +4,7 @@ import { cn } from '@/lib/cn'
 /** Tabla densa del DS: bordes nítidos de 1 px, encabezados overline y decoración mínima. */
 export function Table({ className, children, ...props }: HTMLAttributes<HTMLTableElement>) {
   return (
-    <div className="overflow-x-auto">
+    <div className="w-full min-w-0 max-w-full overflow-x-auto">
       <table className={cn('w-full border-collapse text-left text-label', className)} {...props}>
         {children}
       </table>

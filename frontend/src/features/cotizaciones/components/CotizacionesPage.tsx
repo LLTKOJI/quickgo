@@ -118,7 +118,7 @@ export function CotizacionesPage() {
         </div>
       ) : (
         <>
-          <div className="overflow-x-auto rounded-xl border border-linea bg-blanco shadow-sm dark:bg-asfalto-2">
+          <div className="overflow-x-auto rounded-card border border-linea bg-blanco shadow-sm">
             <Table>
               <TableHead>
                 <TableHeaderCell>Envío</TableHeaderCell>

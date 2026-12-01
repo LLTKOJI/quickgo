@@ -21,7 +21,7 @@ export function EnviosActivosTable({ envios, isLoading, isError, onRetry }: Envi
   const detalles = useEnviosDetalle(envios.map((e) => e.id))
 
   return (
-    <Card aria-labelledby="envios-activos-title">
+    <Card aria-labelledby="envios-activos-title" aria-busy={isLoading}>
       <CardHeader
         id="envios-activos-title"
         title="Envíos activos"

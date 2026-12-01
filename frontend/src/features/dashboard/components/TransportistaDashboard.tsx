@@ -87,14 +87,14 @@ export function TransportistaDashboard({ rol }: { rol: string }) {
 
   return (
     <>
-      <section aria-label="Indicadores" className={gestiona ? 'grid gap-4 sm:grid-cols-2 xl:grid-cols-4' : 'grid gap-4 sm:grid-cols-3'}>
+      <section aria-label="Indicadores" aria-busy={envios.isPending} className={gestiona ? 'grid gap-4 sm:grid-cols-2 xl:grid-cols-4' : 'grid gap-4 sm:grid-cols-3'}>
         {kpis.map((kpi) => (
           <KpiCard key={kpi.label} {...kpi} />
         ))}
       </section>
 
       <div className={gestiona ? 'grid items-start gap-6 xl:grid-cols-3' : 'grid gap-6'}>
-        <div className={gestiona ? 'xl:col-span-2' : undefined}>
+        <div className={gestiona ? 'min-w-0 xl:col-span-2' : 'min-w-0'}>
           <EnviosActivosTable
             envios={enviosActivosOrdenados(envios.data ?? [])}
             isLoading={envios.isPending}
