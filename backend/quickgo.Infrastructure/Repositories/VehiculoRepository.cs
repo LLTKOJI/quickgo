@@ -130,6 +130,22 @@ public class VehiculoRepository : IVehiculoRepository
         Guid id,
         CancellationToken cancellationToken = default)
     {
+        var primerIntento = true;
+        return await _context.Database.CreateExecutionStrategy()
+            .ExecuteAsync(_ =>
+            {
+                if (!primerIntento)
+                {
+                    _context.ChangeTracker.Clear();
+                }
+                primerIntento = false;
+                return DarDeBajaEnTransaccionAsync(empresaId, id, cancellationToken);
+            }, cancellationToken);
+    }
+
+    private async Task<BajaVehiculoResult> DarDeBajaEnTransaccionAsync(
+        Guid empresaId, Guid id, CancellationToken cancellationToken)
+    {
         await using var transaction = await _context.Database.BeginTransactionAsync(cancellationToken);
 
         var vehiculo = await _context.Vehiculos.FirstOrDefaultAsync(
