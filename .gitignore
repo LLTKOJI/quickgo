@@ -143,3 +143,5 @@ postgres_data/
 
 # ---------- Otros ----------
 .figma/
+claves.txt
+neon.ts
