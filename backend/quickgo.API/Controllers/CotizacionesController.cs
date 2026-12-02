@@ -9,6 +9,7 @@ namespace quickgo.API.Controllers;
 [ApiController]
 [Route("api/cotizaciones")]
 [Authorize(Roles = Roles.AdminDespachador)]
+[Authorize(Policy = quickgo.API.Security.Politicas.EmpresaTransportista)]
 public class CotizacionesController : ApiControllerBase
 {
     private readonly EnvioService _service;

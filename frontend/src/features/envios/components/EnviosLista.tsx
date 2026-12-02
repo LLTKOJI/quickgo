@@ -7,24 +7,25 @@ import { PageHeader } from '@/components/ui/PageHeader'
 import { Skeleton } from '@/components/ui/Skeleton'
 import { StatusChip } from '@/components/ui/StatusChip'
 import { Table, TableBody, TableCell, TableHead, TableHeaderCell, TableRow } from '@/components/ui/Table'
-import { getSession } from '@/lib/session'
+import { coincideBusqueda, terminosBusqueda } from '@/lib/busqueda'
+import { usePermisos } from '@/lib/permisos'
 import { formatRelativeDateTime, shortCode } from '@/lib/format'
 import { useEnvios } from '../api/envios.queries'
 import { estadoVisualEnvio } from '../estado'
 
 export default function EnviosLista() {
-  const gestiona = ['Admin', 'Despachador'].includes(getSession()?.rol ?? '')
+  const gestiona = usePermisos().can('envios.gestionar')
   const [busqueda, setBusqueda] = useState('')
   const envios = useEnvios()
   const lista = envios.data ?? []
-  const filtro = busqueda.trim().toLocaleLowerCase()
+  const terminos = terminosBusqueda(busqueda)
   const filas = lista.map((envio) => ({ envio, estado: estadoVisualEnvio(envio) })).filter(({ envio, estado }) =>
-    [envio.id, shortCode(envio.id), envio.clienteNombre, envio.origenTexto, envio.destinoTexto, envio.vehiculoPlaca, envio.conductorNombre, envio.estado, estado.label]
-      .some((valor) => valor?.toLocaleLowerCase().includes(filtro)),
+    coincideBusqueda(terminos, envio.id, shortCode(envio.id), envio.clienteNombre, envio.origenTexto,
+      envio.destinoTexto, envio.vehiculoPlaca, envio.conductorNombre, envio.estado, estado.label),
   )
 
   return (
-    <div className="mx-auto flex w-full max-w-6xl flex-col gap-6">
+    <div className="mx-auto flex w-full min-w-0 max-w-6xl flex-col gap-6">
       <PageHeader
         title="Envíos"
         description="Consulta los envíos y su estado actual."
@@ -49,7 +50,7 @@ export default function EnviosLista() {
         <input
           aria-label="Buscar envíos"
           type="search"
-           placeholder="Buscar por código, cliente, ruta, unidad, conductor o estado..."
+          placeholder="Buscar por código, cliente, ruta, unidad, conductor o estado..."
           className="h-12 w-full rounded-control border border-linea bg-blanco pl-10 pr-4 text-body outline-none placeholder:text-asfalto-3 focus:ring-2 focus:ring-ambar dark:bg-asfalto-2 dark:placeholder:text-linea"
           value={busqueda}
           onChange={(event) => setBusqueda(event.target.value)}
@@ -61,8 +62,8 @@ export default function EnviosLista() {
           <Button variant="secondary" onClick={() => void envios.refetch()}>Reintentar</Button>
         </div>
       ) : (
-        <div className="overflow-x-auto rounded-card border border-linea bg-blanco shadow-sm">
-          <Table>
+        <div className="min-w-0 rounded-card border border-linea bg-blanco shadow-sm">
+          <Table aria-label="Envíos">
             <TableHead>
               <TableHeaderCell>Código</TableHeaderCell>
               <TableHeaderCell>Ruta</TableHeaderCell>

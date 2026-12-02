@@ -15,6 +15,9 @@ public static class Politicas {
 
     /// <summary>Empresa transportista: Admin o Despachador (ver abiertas, pujar, retirar).</summary>
     public const string EmpresaTransportista = nameof(EmpresaTransportista);
+    public const string OperacionTransportista = nameof(OperacionTransportista);
+    public const string OperacionEmpresas = nameof(OperacionEmpresas);
+    public const string EnviosLectura = nameof(EnviosLectura);
 
     public static void Registrar(AuthorizationOptions options) {
         options.AddPolicy(EmpresaContratante, p => p
@@ -24,5 +27,23 @@ public static class Politicas {
         options.AddPolicy(EmpresaTransportista, p => p
             .RequireRole(Roles.Admin, Roles.Despachador)
             .RequireClaim(ClaimNames.TipoEmpresa, nameof(TipoEmpresa.Transportista)));
+
+        options.AddPolicy(OperacionTransportista, p => p
+            .RequireRole(Roles.Admin, Roles.Despachador, Roles.Conductor)
+            .RequireClaim(ClaimNames.TipoEmpresa, nameof(TipoEmpresa.Transportista)));
+
+        options.AddPolicy(OperacionEmpresas, p => p.RequireAuthenticatedUser()
+            .RequireAssertion(ctx =>
+                (ctx.User.HasClaim(ClaimNames.TipoEmpresa, nameof(TipoEmpresa.Transportista))
+                    && (ctx.User.IsInRole(Roles.Admin) || ctx.User.IsInRole(Roles.Despachador))) ||
+                (ctx.User.HasClaim(ClaimNames.TipoEmpresa, nameof(TipoEmpresa.Contratante))
+                    && (ctx.User.IsInRole(Roles.Admin) || ctx.User.IsInRole(Roles.Contratante)))));
+
+        options.AddPolicy(EnviosLectura, p => p.RequireAuthenticatedUser()
+            .RequireAssertion(ctx =>
+                (ctx.User.HasClaim(ClaimNames.TipoEmpresa, nameof(TipoEmpresa.Transportista))
+                    && (ctx.User.IsInRole(Roles.Admin) || ctx.User.IsInRole(Roles.Despachador) || ctx.User.IsInRole(Roles.Conductor))) ||
+                (ctx.User.HasClaim(ClaimNames.TipoEmpresa, nameof(TipoEmpresa.Contratante))
+                    && (ctx.User.IsInRole(Roles.Admin) || ctx.User.IsInRole(Roles.Contratante)))));
     }
 }

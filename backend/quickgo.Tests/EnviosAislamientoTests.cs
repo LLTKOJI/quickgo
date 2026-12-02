@@ -109,7 +109,9 @@ public class EnviosAislamientoTests
             Id = Guid.NewGuid(),
             EmpresaId = Entorno.EmpresaA,
             PrimerNombre = "Rosa",
+            SegundoNombre = "María",
             PrimerApellido = "Aguilar",
+            SegundoApellido = "López",
             Telefono = "9988-4411",
             Email = "rosa.aguilar@ferreterialosalmendros.test",
             TipoCliente = "Empresa"
@@ -142,6 +144,7 @@ public class EnviosAislamientoTests
         var envioSinSubasta = NuevoEnvio(Entorno.EmpresaA, clienteA.Id, dirA1.Id, dirA2.Id, vehiculoA.VehiculoId, conductorA.Id, null);
         var envioDeB = NuevoEnvio(Entorno.EmpresaB, clienteB.Id, dirB1.Id, dirB2.Id, vehiculoB.VehiculoId, conductorB.Id, null);
         var envioDeC = NuevoEnvio(Entorno.EmpresaA, clienteA.Id, dirA1.Id, dirA2.Id, vehiculoA.VehiculoId, conductorA.Id, subastaC.Id);
+        envioDeC.Estado = EstadoEnvio.Completado;
         var envioDeD = NuevoEnvio(Entorno.EmpresaA, clienteA.Id, dirA1.Id, dirA2.Id, vehiculoA.VehiculoId, conductorA.Id, subastaD.Id);
         db.Envios.AddRange(envioSinSubasta, envioDeB, envioDeC, envioDeD);
 
@@ -280,7 +283,7 @@ public class EnviosAislamientoTests
     }
 
     [Fact]
-    public async Task Contratante_A_ve_su_envio_y_los_datos_relacionados()
+    public async Task Contratante_A_conserva_el_detalle_y_el_seguimiento_de_su_envio_completado()
     {
         var entorno = new Entorno();
         var semilla = Sembrar(entorno);
@@ -290,7 +293,10 @@ public class EnviosAislamientoTests
 
         var detalle = await servicio.ObtenerAsync(semilla.EnvioDeC, CancellationToken.None);
         Assert.True(detalle.Exito);
-        Assert.Contains("Rosa", detalle.Valor!.ClienteNombre);
+        Assert.Equal(EstadoEnvio.Completado, detalle.Valor!.Estado);
+        Assert.Equal("Rosa María Aguilar López", detalle.Valor!.ClienteNombre);
+        var listado = await servicio.ListarAsync(new EnvioFiltroQuery(), CancellationToken.None);
+        Assert.Equal(detalle.Valor.ClienteNombre, Assert.Single(listado.Valor!).ClienteNombre);
         Assert.Equal("HND-7391", detalle.Valor.VehiculoPlaca);
         Assert.Contains("Julián", detalle.Valor.ConductorNombre);
         Assert.Contains("Bulevar Morazán", detalle.Valor.OrigenTexto);
@@ -304,6 +310,15 @@ public class EnviosAislamientoTests
         var ultimo = await servicio.UltimoSeguimientoAsync(semilla.EnvioDeC, CancellationToken.None);
         Assert.True(ultimo.Exito);
         Assert.Equal("Cerca del destino", ultimo.Valor!.Estado);
+        Assert.Equal(15.1000m, ultimo.Valor.Lat);
+
+        var otroTenant = Entorno.Tenant(ContratanteB, Roles.Admin, tipo: TipoEmpresa.Contratante);
+        using var otroDb = entorno.CrearDb(otroTenant);
+        var otroServicio = CrearServicio(otroDb, otroTenant);
+        var seguimientoAjeno = await otroServicio.ListarSeguimientoAsync(semilla.EnvioDeC, CancellationToken.None);
+        var ultimoAjeno = await otroServicio.UltimoSeguimientoAsync(semilla.EnvioDeC, CancellationToken.None);
+        Assert.Equal(TipoError.NoEncontrado, seguimientoAjeno.Error);
+        Assert.Equal(TipoError.NoEncontrado, ultimoAjeno.Error);
     }
 
     [Fact]

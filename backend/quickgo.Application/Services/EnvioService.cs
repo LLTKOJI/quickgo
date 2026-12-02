@@ -328,7 +328,7 @@ public class EnvioService
         var conductor = datos?.Conductor;
         var respuesta = new EnvioResponse
         {
-            Id = e.Id, ClienteId = e.ClienteId, ClienteNombre = NombreCliente(cliente),
+            Id = e.Id, ClienteId = e.ClienteId, ClienteNombre = cliente?.NombreCompleto ?? "",
             SubastaId = e.SubastaId, OrigenDireccionId = e.OrigenDireccionId, DestinoDireccionId = e.DestinoDireccionId,
             OrigenTexto = ToDir(origen).Texto, DestinoTexto = ToDir(destino).Texto,
             VehiculoId = e.VehiculoId, ConductorId = e.ConductorId, TipoServicio = e.TipoServicio, Estado = e.Estado,
@@ -353,7 +353,6 @@ public class EnvioService
         };
     }
 
-    private static string NombreCliente(Cliente? c) => c is null ? "" : string.Join(" ", new[] { c.PrimerNombre, c.SegundoNombre, c.PrimerApellido, c.SegundoApellido }.Where(s => !string.IsNullOrWhiteSpace(s)));
     private static DireccionResumenResponse ToDir(Direccion? d) => d is null ? new() : new()
     {
         Id = d.Id, Lat = d.Lat, Lng = d.Lng,

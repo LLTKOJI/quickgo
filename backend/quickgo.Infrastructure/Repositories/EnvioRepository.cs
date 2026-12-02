@@ -216,7 +216,7 @@ public class EnvioRepository : IEnvioRepository
                 Estado = c.Aceptada
                     ? EstadoCotizacion.Aceptada
                     : c.ValidaHasta < ahora ? EstadoCotizacion.Vencida : EstadoCotizacion.Vigente,
-                ClienteNombre = NombreCliente(cliente),
+                ClienteNombre = cliente?.NombreCompleto ?? string.Empty,
                 OrigenTexto = TextoDireccion(origen, ciudadOrigen),
                 DestinoTexto = TextoDireccion(destino, ciudadDestino),
                 EstadoEnvio = envio?.Estado ?? EstadoEnvio.Pendiente,
@@ -226,11 +226,6 @@ public class EnvioRepository : IEnvioRepository
 
         return (items, total);
     }
-
-    private static string NombreCliente(Cliente? c) => c is null
-        ? string.Empty
-        : string.Join(" ", new[] { c.PrimerNombre, c.SegundoNombre, c.PrimerApellido, c.SegundoApellido }
-            .Where(s => !string.IsNullOrWhiteSpace(s)));
 
     private static string TextoDireccion(Direccion? d, Ciudad? ciudad) => d is null
         ? string.Empty
