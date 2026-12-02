@@ -5,7 +5,7 @@ export type KpiTone = 'neutro' | 'ruta' | 'alerta' | 'pujando'
 export interface Kpi {
   label: string
   icon: LucideIcon
-  value?: number
+  value: number
   detail?: string
   detailTone?: KpiTone
   to?: string

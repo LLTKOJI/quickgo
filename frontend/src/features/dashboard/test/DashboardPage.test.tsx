@@ -1,5 +1,5 @@
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
-import { render, screen, within } from '@testing-library/react'
+import { render, screen, waitFor, within } from '@testing-library/react'
 import { MemoryRouter } from 'react-router'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { saveSession } from '@/lib/session'
@@ -30,6 +30,36 @@ function renderDashboard(rol: string, tipoEmpresa: 'Transportista' | 'Contratant
 
 describe('DashboardPage', () => {
   afterEach(() => vi.unstubAllGlobals())
+
+  it('no muestra ceros ni estados vacíos antes de que lleguen los datos de cada indicador', async () => {
+    let responderDocumentos!: (response: Response) => void
+    const documentosPendientes = new Promise<Response>((resolve) => { responderDocumentos = resolve })
+    vi.stubGlobal('fetch', vi.fn((url: string) =>
+      url.startsWith('/api/documentos/por-vencer') ? documentosPendientes : Promise.resolve(json([])),
+    ))
+
+    renderDashboard('Admin', 'Transportista')
+
+    const indicadores = screen.getByRole('region', { name: 'Indicadores' })
+    expect(indicadores).toHaveAttribute('aria-busy', 'true')
+    expect(within(indicadores).getAllByLabelText('Cargando')).toHaveLength(4)
+    expect(within(indicadores).queryByText('0', { exact: true })).not.toBeInTheDocument()
+    expect(screen.queryByText('No hay envíos activos')).not.toBeInTheDocument()
+
+    const flota = screen.getByText('Vehículos disponibles').closest('a')!
+    const documentos = screen.getByText('Documentos por vencer', { selector: 'p' }).closest('a')!
+    expect(await within(flota).findByText('0', { exact: true })).toBeInTheDocument()
+    expect(indicadores).toHaveAttribute('aria-busy', 'true')
+    expect(within(documentos).getByLabelText('Cargando')).toBeInTheDocument()
+    expect(within(documentos).queryByText('0', { exact: true })).not.toBeInTheDocument()
+    expect(screen.queryByText('Toda la documentación está vigente.')).not.toBeInTheDocument()
+
+    responderDocumentos(json([]))
+
+    expect(await within(documentos).findByText('0', { exact: true })).toBeInTheDocument()
+    expect(await screen.findByText('Toda la documentación está vigente.')).toBeInTheDocument()
+    await waitFor(() => expect(indicadores).toHaveAttribute('aria-busy', 'false'))
+  })
 
   it('transportista: muestra indicadores y la ruta del envío desde el detalle', async () => {
     const fetchMock = vi.fn((url: string, _init?: RequestInit) => {

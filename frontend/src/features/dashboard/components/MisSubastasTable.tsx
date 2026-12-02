@@ -26,7 +26,7 @@ export function MisSubastasTable({ subastas, isLoading, isError, onRetry }: MisS
   })
 
   return (
-    <Card aria-labelledby="mis-subastas-title">
+    <Card aria-labelledby="mis-subastas-title" aria-busy={isLoading}>
       <CardHeader
         id="mis-subastas-title"
         title="Mis subastas"

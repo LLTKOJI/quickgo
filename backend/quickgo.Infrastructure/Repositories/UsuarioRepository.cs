@@ -18,6 +18,7 @@ public class UsuarioRepository : IUsuarioRepository
     // Login y correo unico: aun no hay empresa en el token, por eso se ignora el filtro global.
     public Task<Usuario?> GetParaLoginAsync(string email) =>
         _context.Usuarios.IgnoreQueryFilters()
+            .AsNoTracking()
             .Include(u => u.Rol)
             .Include(u => u.Empresa)
             .FirstOrDefaultAsync(u => u.Email == email);

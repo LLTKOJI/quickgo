@@ -6,6 +6,7 @@ import { Alert } from '@/components/ui/Alert'
 import { Button } from '@/components/ui/Button'
 import { Card, CardHeader } from '@/components/ui/Card'
 import { ConfirmDialog } from '@/components/ui/ConfirmDialog'
+import { QueryErrorAlert } from '@/components/ui/QueryErrorAlert'
 import { SelectField } from '@/components/ui/SelectField'
 import { Skeleton } from '@/components/ui/Skeleton'
 import { StatusChip } from '@/components/ui/StatusChip'
@@ -70,7 +71,8 @@ export function AsignacionCard({ vehiculoId, puedeAsignar, deBaja }: AsignacionC
         <CardHeader id="asignacion-title" title="Conductor asignado" />
         <div className="flex flex-col gap-4 px-6 pb-6">
           {asignaciones.isError ? (
-            <Alert tone="error">{extraerMensajeError(asignaciones.error)}</Alert>
+            <QueryErrorAlert title="No pudimos cargar las asignaciones" message={extraerMensajeError(asignaciones.error)}
+              onRetry={() => void asignaciones.refetch()} retrying={asignaciones.isFetching} />
           ) : asignaciones.isPending ? (
             <Skeleton className="h-16 w-full" />
           ) : vigente ? (
@@ -105,10 +107,14 @@ export function AsignacionCard({ vehiculoId, puedeAsignar, deBaja }: AsignacionC
           {mostrarFormulario && (
             <form noValidate onSubmit={onSubmit} className="flex flex-col gap-4">
               {asignar.isError && <Alert tone="error">{extraerMensajeError(asignar.error)}</Alert>}
+              {conductores.isError && (
+                <QueryErrorAlert title="No pudimos cargar los conductores activos" message={extraerMensajeError(conductores.error)}
+                  onRetry={() => void conductores.refetch()} retrying={conductores.isFetching} />
+              )}
               <SelectField
                 label={vigente ? 'Nuevo conductor' : 'Asignar conductor'}
                 placeholder={conductores.isPending ? 'Cargando conductores…' : 'Selecciona un conductor'}
-                disabled={conductores.isPending || opciones.length === 0}
+                disabled={!conductores.isSuccess || opciones.length === 0}
                 error={errors.conductorId?.message}
                 hint={vigente ? 'La asignación actual se cierra sola al guardar.' : 'Solo conductores activos.'}
                 {...register('conductorId')}
@@ -135,7 +141,7 @@ export function AsignacionCard({ vehiculoId, puedeAsignar, deBaja }: AsignacionC
                     Cancelar
                   </Button>
                 )}
-                <Button type="submit" className="h-11 text-label" loading={isSubmitting}>
+                <Button type="submit" className="h-11 text-label" loading={isSubmitting} disabled={!conductores.isSuccess || opciones.length === 0}>
                   {vigente ? 'Reasignar' : 'Asignar'}
                 </Button>
               </div>

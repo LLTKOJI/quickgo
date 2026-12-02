@@ -55,7 +55,7 @@ export function ConductorDashboard() {
   return (
     <>
       {/* KPIs */}
-      <section aria-label="Indicadores" className="grid gap-4 sm:grid-cols-3">
+      <section aria-label="Indicadores" aria-busy={envios.isPending} className="grid gap-4 sm:grid-cols-3">
         {kpis.map((kpi) => (
           <KpiCard key={kpi.label} {...kpi} />
         ))}
@@ -152,7 +152,7 @@ function MisEnviosTable({ envios, isLoading, isError, onRetry }: MisEnviosTableP
   const detalles = useEnviosDetalle(envios.map((e) => e.id))
 
   return (
-    <Card aria-labelledby="mis-envios-title">
+    <Card aria-labelledby="mis-envios-title" aria-busy={isLoading}>
       <CardHeader
         id="mis-envios-title"
         title="Mis envíos"

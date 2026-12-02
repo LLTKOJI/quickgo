@@ -24,7 +24,7 @@ export function SubastasPorCerrar({ subastas, isLoading, isError }: SubastasPorC
     .slice(0, 3)
 
   return (
-    <Card aria-labelledby="subastas-cierre-title">
+    <Card aria-labelledby="subastas-cierre-title" aria-busy={isLoading}>
       <CardHeader
         id="subastas-cierre-title"
         title="Subastas por cerrar"

@@ -1,4 +1,4 @@
-import { useState } from 'react'
+import { useEffect, useState } from 'react'
 import { useForm } from 'react-hook-form'
 import { zodResolver } from '@hookform/resolvers/zod'
 import { ArrowRight } from 'lucide-react'
@@ -13,6 +13,21 @@ import type { LoginResponse } from '../types'
 interface LoginFormProps {
   defaultEmail?: string
   onSuccess: (session: LoginResponse) => void
+}
+
+function AvisoInicioLento() {
+  const [visible, setVisible] = useState(false)
+
+  useEffect(() => {
+    const timer = window.setTimeout(() => setVisible(true), 5_000)
+    return () => window.clearTimeout(timer)
+  }, [])
+
+  return visible && (
+    <Alert tone="info">
+      El servidor está tardando en responder. Puede que esté iniciándose; espera un momento.
+    </Alert>
+  )
 }
 
 export function LoginForm({ defaultEmail = '', onSuccess }: LoginFormProps) {
@@ -67,8 +82,9 @@ export function LoginForm({ defaultEmail = '', onSuccess }: LoginFormProps) {
       />
 
       <Button type="submit" fullWidth loading={isSubmitting} trailingIcon={<ArrowRight aria-hidden className="size-5" />}>
-        Entrar
+        {isSubmitting ? 'Entrando…' : 'Entrar'}
       </Button>
+      {isSubmitting && <AvisoInicioLento />}
     </form>
   )
 }

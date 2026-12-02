@@ -4,6 +4,7 @@ import { ArrowLeft, Gavel, Trophy } from 'lucide-react'
 import { Alert } from '@/components/ui/Alert'
 import { Button, ButtonLink } from '@/components/ui/Button'
 import { Card, CardHeader } from '@/components/ui/Card'
+import { QueryErrorAlert } from '@/components/ui/QueryErrorAlert'
 import { Skeleton } from '@/components/ui/Skeleton'
 import { StatusChip } from '@/components/ui/StatusChip'
 import { cn } from '@/lib/cn'
@@ -62,12 +63,12 @@ export function SubastaDetallePage() {
   const s = subasta.data
   const chip = ESTADO_SUBASTA[s.estado]
   const abierta = s.estado === 'Abierta'
-  const ofertas = ordenarPujas<PujaDetalle>(pujas.data ?? [])
+  const ofertas = pujas.isSuccess ? ordenarPujas<PujaDetalle>(pujas.data) : []
   const activas = ofertas.filter((p) => p.estado === 'Activa')
   const mejor = ofertas.find((p) => p.estado === 'Activa' || p.estado === 'Ganadora')
   const ahorro = mejor ? s.precioMaximo - mejor.monto : 0
-  const origen = direcciones.data?.find((d) => d.id === s.origenDireccionId)
-  const destino = direcciones.data?.find((d) => d.id === s.destinoDireccionId)
+  const origen = direcciones.isSuccess ? direcciones.data.find((d) => d.id === s.origenDireccionId) : undefined
+  const destino = direcciones.isSuccess ? direcciones.data.find((d) => d.id === s.destinoDireccionId) : undefined
   const titulo = `${s.descripcion ?? s.tipoVehiculo} · ${formatWeight(s.pesoKg)}`
 
   return (
@@ -122,7 +123,7 @@ export function SubastaDetallePage() {
         <Card className={cn('flex flex-col gap-2 p-5', mejor && 'border-ruta/30 bg-ruta/5')}>
           <span className={cn('text-overline uppercase', mejor ? 'text-ruta' : 'text-asfalto-3')}>Mejor oferta</span>
           <span className={cn('font-mono text-h2 font-medium', mejor ? 'text-ruta' : 'text-asfalto-3')}>
-            {mejor ? formatMoney(mejor.monto, s.monedaCodigo) : 'Sin ofertas'}
+            {mejor ? formatMoney(mejor.monto, s.monedaCodigo) : pujas.isSuccess ? 'Sin ofertas' : '—'}
           </span>
           {mejor && ahorro > 0 && (
             <span className="text-label font-semibold text-ruta">
@@ -132,14 +133,18 @@ export function SubastaDetallePage() {
         </Card>
         <Card className="flex flex-col gap-2 p-5">
           <span className="text-overline uppercase text-asfalto-3">Ofertas activas</span>
-          <span className="font-display text-h2 text-asfalto">{activas.length}</span>
-          <span className="text-label text-asfalto-3">de {ofertas.length} recibidas</span>
+          <span className="font-display text-h2 text-asfalto">{pujas.isSuccess ? activas.length : '—'}</span>
+          {pujas.isSuccess && <span className="text-label text-asfalto-3">de {ofertas.length} recibidas</span>}
         </Card>
       </section>
 
       <div className="grid items-start gap-6 lg:grid-cols-[minmax(0,1fr)_minmax(0,2fr)]">
         <Card>
           <CardHeader title="Detalle de la carga" />
+          {direcciones.isError && (
+            <QueryErrorAlert className="mx-6" title="No pudimos cargar las direcciones" message={extraerMensajeError(direcciones.error)}
+              onRetry={() => void direcciones.refetch()} retrying={direcciones.isFetching} />
+          )}
           <dl className="grid gap-4 p-6 text-label">
             {[
               ['Origen', origen ? textoDireccion(origen) : '—'],
@@ -165,7 +170,8 @@ export function SubastaDetallePage() {
           />
           {pujas.isError ? (
             <div className="p-6">
-              <Alert tone="error">{extraerMensajeError(pujas.error)}</Alert>
+              <QueryErrorAlert title="No pudimos cargar las ofertas" message={extraerMensajeError(pujas.error)}
+                onRetry={() => void pujas.refetch()} retrying={pujas.isFetching} />
             </div>
           ) : pujas.isPending ? (
             <ul className="divide-y divide-linea">
@@ -301,7 +307,7 @@ export function SubastaDetallePage() {
         onConfirm={() => cancelar.mutate(undefined, { onSuccess: () => setConfirmarCancelar(false) })}
       >
         <p>
-          Los transportistas dejarán de verla y sus {activas.length} ofertas activas se descartan. No se puede deshacer.
+          Los transportistas dejarán de verla y se descartarán {pujas.isSuccess ? `sus ${activas.length} ofertas activas` : 'las ofertas activas'}. No se puede deshacer.
         </p>
       </ConfirmarDialog>
     </>

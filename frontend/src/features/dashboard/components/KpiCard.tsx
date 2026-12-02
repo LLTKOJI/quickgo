@@ -27,7 +27,7 @@ export function KpiCard({ label, icon: Icon, value, detail, detailTone = 'neutro
         </div>
       ) : (
         <div className="flex flex-col gap-1">
-          <p className="font-display text-h1 text-asfalto">{isError ? '—' : (value ?? 0)}</p>
+          <p className="font-display text-h1 text-asfalto">{isError ? '—' : value}</p>
           <p className={cn('flex items-center gap-2 text-label font-medium', tone.text)}>
             {tone.dot && <span aria-hidden className={cn('size-2 rounded-full', tone.dot)} />}
             {isError ? 'No se pudo cargar' : detail}

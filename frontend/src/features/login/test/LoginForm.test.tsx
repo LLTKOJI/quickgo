@@ -1,4 +1,4 @@
-import { render, screen } from '@testing-library/react'
+import { act, fireEvent, render, screen } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { LoginForm } from '../components/LoginForm'
@@ -8,7 +8,10 @@ function jsonResponse(status: number, body: unknown) {
 }
 
 describe('LoginForm', () => {
-  afterEach(() => vi.unstubAllGlobals())
+  afterEach(() => {
+    vi.useRealTimers()
+    vi.unstubAllGlobals()
+  })
 
   it('muestra errores de validación sin llamar a la API', async () => {
     const fetchMock = vi.fn()
@@ -47,5 +50,33 @@ describe('LoginForm', () => {
     await userEvent.click(screen.getByRole('button', { name: /entrar/i }))
 
     expect(await screen.findByRole('alert')).toHaveTextContent('Correo o contraseña incorrectos')
+  })
+
+  it('deshabilita Entrando… y avisa a los cinco segundos solo mientras la petición sigue pendiente', async () => {
+    let responder!: (response: Response) => void
+    const pendiente = new Promise<Response>((resolve) => { responder = resolve })
+    const fetchMock = vi.fn().mockReturnValue(pendiente)
+    vi.stubGlobal('fetch', fetchMock)
+    render(<LoginForm defaultEmail="admin@quickgo.demo" onSuccess={vi.fn()} />)
+    await userEvent.type(screen.getByLabelText('Contraseña'), 'Secreto123')
+
+    vi.useFakeTimers()
+    const boton = screen.getByRole('button', { name: 'Entrar' })
+    await act(async () => { fireEvent.submit(boton.closest('form')!) })
+
+    expect(screen.getByRole('button', { name: 'Entrando…' })).toBeDisabled()
+    expect(fetchMock).toHaveBeenCalledTimes(1)
+
+    act(() => vi.advanceTimersByTime(4_999))
+    expect(screen.queryByRole('status')).not.toBeInTheDocument()
+
+    act(() => vi.advanceTimersByTime(1))
+    expect(screen.getByRole('status')).toHaveTextContent('El servidor está tardando en responder')
+
+    await act(async () => { responder(jsonResponse(401, { title: 'No autenticado', status: 401 })) })
+
+    expect(screen.queryByRole('status')).not.toBeInTheDocument()
+    expect(screen.getByRole('alert')).toHaveTextContent('Correo o contraseña incorrectos')
+    expect(screen.getByRole('button', { name: 'Entrar' })).toBeEnabled()
   })
 })

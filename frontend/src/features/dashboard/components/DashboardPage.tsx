@@ -1,8 +1,7 @@
 import { Plus } from 'lucide-react'
 import { ButtonLink } from '@/components/ui/Button'
 import { PageHeader } from '@/components/ui/PageHeader'
-import { hasRole } from '@/lib/roles'
-import { getSession } from '@/lib/session'
+import { usePermisos } from '@/lib/permisos'
 import { ConductorDashboard } from './ConductorDashboard'
 import { ContratanteDashboard } from './ContratanteDashboard'
 import { TransportistaDashboard } from './TransportistaDashboard'
@@ -10,12 +9,12 @@ import { TransportistaDashboard } from './TransportistaDashboard'
 const fecha = new Intl.DateTimeFormat('es-HN', { weekday: 'long', day: 'numeric', month: 'long' })
 
 export function DashboardPage() {
-  const session = getSession()
-  if (!session) return null
+  const { can } = usePermisos()
+  if (!can('panel.ver')) return null
 
-  const esCliente = session.tipoEmpresa === 'Contratante'
-  const esConductor = hasRole(session.rol, ['Conductor']) && !esCliente
-  const puedeCrearEnvio = hasRole(session.rol, ['Admin', 'Despachador'])
+  const esCliente = can('subastas.publicar')
+  const esConductor = can('conductor.perfil')
+  const puedeCrearEnvio = can('envios.gestionar')
   const hoy = fecha.format(new Date())
 
   const description = esCliente
@@ -37,7 +36,7 @@ export function DashboardPage() {
             </ButtonLink>
           ) : (
             puedeCrearEnvio && (
-              <ButtonLink to="/envios" variant="primary">
+              <ButtonLink to="/envios/nuevo" variant="primary">
                 <Plus aria-hidden className="size-5" /> Nueva carga
               </ButtonLink>
             )
@@ -49,7 +48,7 @@ export function DashboardPage() {
       ) : esConductor ? (
         <ConductorDashboard />
       ) : (
-        <TransportistaDashboard rol={session.rol} />
+        <TransportistaDashboard />
       )}
     </>
   )

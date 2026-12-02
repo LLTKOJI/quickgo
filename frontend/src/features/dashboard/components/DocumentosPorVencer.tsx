@@ -20,7 +20,7 @@ export function DocumentosPorVencer({ documentos, isLoading, isError }: Document
   const lista = [...documentos].sort((a, b) => a.diasRestantes - b.diasRestantes).slice(0, 3)
 
   return (
-    <Card aria-labelledby="documentos-title">
+    <Card aria-labelledby="documentos-title" aria-busy={isLoading}>
       <CardHeader
         id="documentos-title"
         title="Documentos por vencer"

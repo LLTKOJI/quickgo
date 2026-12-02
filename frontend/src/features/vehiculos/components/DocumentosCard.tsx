@@ -5,6 +5,7 @@ import { CircleCheck, FileText, Plus, ShieldCheck } from 'lucide-react'
 import { Alert } from '@/components/ui/Alert'
 import { Button } from '@/components/ui/Button'
 import { Card, CardHeader } from '@/components/ui/Card'
+import { QueryErrorAlert } from '@/components/ui/QueryErrorAlert'
 import { SelectField } from '@/components/ui/SelectField'
 import { Skeleton } from '@/components/ui/Skeleton'
 import { StatusChip } from '@/components/ui/StatusChip'
@@ -60,7 +61,8 @@ export function DocumentosCard({ vehiculoId, puedeAgregar, deBaja }: DocumentosC
 
       {documentos.isError ? (
         <div className="p-6">
-          <Alert tone="error">{extraerMensajeError(documentos.error)}</Alert>
+          <QueryErrorAlert title="No pudimos cargar los documentos" message={extraerMensajeError(documentos.error)}
+            onRetry={() => void documentos.refetch()} retrying={documentos.isFetching} />
         </div>
       ) : documentos.isPending ? (
         <div className="flex flex-col gap-3 p-6">

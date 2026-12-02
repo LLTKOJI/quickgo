@@ -123,6 +123,23 @@ describe('FacturaDetalleCard', () => {
     expect(screen.getByRole('button', { name: 'Registrar pago' })).toBeInTheDocument()
   })
 
+  it('muestra el error del detalle y solo presenta el historial cuando se recupera la factura', async () => {
+    const fetchMock = vi.fn()
+      .mockResolvedValueOnce(Response.json({ detail: 'Factura temporalmente no disponible.' }, { status: 503 }))
+      .mockResolvedValueOnce(Response.json(copia(factura)))
+    vi.stubGlobal('fetch', fetchMock)
+    montar()
+
+    const alerta = await screen.findByRole('alert')
+    expect(alerta).toHaveTextContent('Factura temporalmente no disponible.')
+    expect(screen.queryByText('Aún no hay pagos registrados.')).not.toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: 'Registrar pago' })).not.toBeInTheDocument()
+
+    fireEvent.click(within(alerta).getByRole('button', { name: 'Reintentar' }))
+    expect(await screen.findByRole('row', { name: /Efectivo/ })).toBeVisible()
+    expect(fetchMock.mock.calls.map(([url]) => url)).toEqual([detalleUrl, detalleUrl])
+  })
+
   it('muestra el detalle del error 400 devuelto por la API', async () => {
     vi.stubGlobal('fetch', vi.fn((url: string, init?: RequestInit) => {
       if (url === detalleUrl) return Promise.resolve(Response.json(copia(factura)))

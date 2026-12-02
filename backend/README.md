@@ -162,7 +162,24 @@ Los contactos pertenecen a la empresa del token. Los registros de otras empresas
 
 ### Salud
 
-`GET /health` (publico) -> `200 {"status":"Healthy"}` si hay conexion con la base.
+`GET /health` es público. Devuelve `200 {"status":"Healthy"}` si EF Core puede conectarse a PostgreSQL, o `503` si la conexión falla. Render y Docker usan esa misma ruta para comprobar la disponibilidad de la API.
+
+#### Arranque en frío en Render
+
+1. `render.yaml` usa el plan `free`. [Render documenta](https://render.com/docs/free#spinning-down-on-idle) que suspende el servicio después de 15 minutos sin tráfico entrante y que la siguiente solicitud puede tardar alrededor de un minuto mientras arranca la instancia.
+2. `render.yaml` también activa `QUICKGO_MIGRAR_AL_INICIAR=true`. `MigracionesHostedService` espera a `MigrateAsync` antes de que la API empiece a atender peticiones. Esto inicializa EF Core, abre una conexión y comprueba las migraciones incluso si el esquema ya está al día. Los servicios de datos demo y seguimiento automático solo arrancan en `Development`.
+3. El login consulta al usuario por el índice único de correo y carga su rol y empresa en la misma consulta. Verifica la contraseña con PBKDF2 y genera el token localmente. La consulta es de solo lectura y usa `AsNoTracking`; la observación del código no permite atribuir una duración a cada etapa del primer login.
+4. Si PostgreSQL está alojado en Neon con [Scale to Zero](https://neon.com/docs/introduction/scale-to-zero) y su cómputo está suspendido, la primera conexión también lo reactiva. La configuración de `DATABASE_URL` queda fuera del repositorio, por lo que esa contribución no se pudo confirmar.
+
+Con autorización del responsable, se puede comprobar la API con un `GET` directo, sin credenciales. Sustituye el dominio por el de la instancia:
+
+```powershell
+curl.exe --silent --show-error --max-time 90 --write-out "`nHTTP %{http_code}; primer byte %{time_starttransfer}s; total %{time_total}s`n" https://tu-api.onrender.com/health
+```
+
+Para observar un posible arranque en frío, haz una lectura tras más de 15 minutos sin tráfico entrante y repítela inmediatamente. Compara los tiempos con los logs de arranque y migraciones de Render. La sonda incluye la disponibilidad de PostgreSQL y la primera solicitud despierta la instancia, por lo que estas lecturas no aíslan el tiempo de la API del de la base.
+
+Si se autoriza un [monitor externo de disponibilidad](https://render.com/docs/uptime-best-practices#set-up-an-external-monitoring-probe), configúralo con `GET /health` y respuesta esperada `200`. Las consultas frecuentes cuentan como tráfico entrante, consumen horas de instancia y también comprueban la conexión a PostgreSQL.
 
 ## Pruebas
 
