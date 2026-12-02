@@ -6,6 +6,7 @@ import { useSearchParams } from 'react-router'
 import { enviosKeys, useEnvios } from '@/features/envios/api/envios.queries'
 import { listarSeguimiento, obtenerEnvio } from '@/features/envios/api/envios.api'
 import { etiquetaEstadoEnvio } from '@/features/envios/estado'
+import { shortCode } from '@/lib/format'
 import { ApiError } from '@/lib/http'
 
 const INTERVALO_MS = 120_000
@@ -101,7 +102,10 @@ export function SeguimientoPage() {
     (errorEnvio instanceof ApiError && [403, 404].includes(errorEnvio.status))
   const error = noDisponible ? 'El envío solicitado no está disponible.' :
     errorEnvio?.message ?? (solicitado === null ? envios.error?.message : undefined)
-  const seleccionActiva = activos.some((item) => item.id === id)
+  const envioFueraDeActivos = envio && !activos.some((item) => item.id === envio.id) ? envio : null
+  const opciones = envioFueraDeActivos ? [...activos, envioFueraDeActivos] : activos
+  const seleccionActiva = opciones.some((item) => item.id === id)
+  const mostrarSelector = !!opciones.length && !noDisponible && (solicitado === null || seleccionActiva)
 
   return (
     <section className="space-y-5">
@@ -113,16 +117,21 @@ export function SeguimientoPage() {
       {solicitado === null && envios.isPending && <p role="status">Cargando envíos…</p>}
       {solicitado === null && envios.isSuccess && !activos.length && <p>No hay envíos en curso.</p>}
       {idConsultable && detalle.isPending && <p role="status">Cargando el envío…</p>}
-      {!!activos.length && (
+      {mostrarSelector && (
         <label className="block">
           Envío en curso
-          <select className="ml-3 rounded-control border border-linea bg-blanco p-2" value={seleccionActiva ? id : ''} onChange={(event) => {
+          <select className="ml-3 rounded-control border border-linea bg-blanco p-2" value={id} onChange={(event) => {
             const siguientes = new URLSearchParams(parametros)
             siguientes.set('envio', event.target.value)
             setParametros(siguientes)
           }}>
-            {!seleccionActiva && <option value="" disabled>Selecciona un envío en curso</option>}
-            {activos.map((item) => <option key={item.id} value={item.id}>{item.id.slice(0, 8)} · {item.clienteNombre}</option>)}
+            {opciones.map((item) => (
+              <option key={item.id} value={item.id}>
+                {item.id === envioFueraDeActivos?.id
+                  ? `${shortCode(item.id)} · ${item.estado}`
+                  : `${item.id.slice(0, 8)} · ${item.clienteNombre}`}
+              </option>
+            ))}
           </select>
         </label>
       )}

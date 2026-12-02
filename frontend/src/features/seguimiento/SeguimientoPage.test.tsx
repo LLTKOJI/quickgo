@@ -38,7 +38,7 @@ const activo = {
 }
 const completado = {
   ...activo,
-  id: 'envio-completado',
+  id: '471aa7dd-8fcb-472c-90c7-44ea12ab3682',
   estado: 'Completado',
   origen: { texto: 'Origen completado', lat: 14.2, lng: -87.2 },
 }
@@ -107,8 +107,22 @@ it('muestra el envío completado del enlace directo con su recorrido y última u
   expect(circleMarker).toHaveBeenLastCalledWith([13.5, -86], expect.any(Object))
   expect(bindTooltip).toHaveBeenLastCalledWith('Última ubicación simulada')
   expect(fitBounds).toHaveBeenLastCalledWith([[14.2, -87.2], [15, -88], [14.1, -87.1], [13.5, -86]], expect.any(Object))
-  expect(screen.getByRole('combobox', { name: 'Envío en curso' })).toHaveValue('')
+  const selector = screen.getByRole('combobox', { name: 'Envío en curso' })
+  expect(selector).toHaveValue(completado.id)
+  expect((screen.getByRole('option', { name: 'QG-471AA7 · Completado' }) as HTMLOptionElement).selected).toBe(true)
   expect(peticiones).not.toHaveBeenCalledWith(`/api/envios/${activo.id}`, expect.anything())
+})
+
+it('mantiene seleccionado el envío en curso indicado en la URL', async () => {
+  const peticiones = renderSeguimiento([], `/seguimiento?envio=${activo.id}`)
+
+  expect(await screen.findByText(activo.origen.texto)).toBeVisible()
+  const selector = screen.getByRole('combobox', { name: 'Envío en curso' })
+  expect(selector).toHaveValue(activo.id)
+  expect((screen.getByRole('option', {
+    name: `${activo.id.slice(0, 8)} · ${activo.clienteNombre}`,
+  }) as HTMLOptionElement).selected).toBe(true)
+  expect(peticiones.mock.calls.map(([url]) => url)).toContain(`/api/envios/${activo.id}`)
 })
 
 it('mantiene el mapa y el envío completado si falla el historial', async () => {
@@ -130,7 +144,9 @@ it('cambia de envío cuando cambia el parámetro de la URL', async () => {
 
   expect(await screen.findByText(completado.origen.texto)).toBeVisible()
   expect(screen.queryByText(activo.origen.texto)).not.toBeInTheDocument()
-  await userEvent.selectOptions(screen.getByRole('combobox', { name: 'Envío en curso' }), activo.id)
+  const selector = await screen.findByRole('combobox', { name: 'Envío en curso' })
+  expect(selector).toHaveValue(completado.id)
+  await userEvent.selectOptions(selector, activo.id)
   expect(await screen.findByText(activo.origen.texto)).toBeVisible()
 })
 
@@ -138,7 +154,7 @@ it.each([404, 403])('avisa cuando el envío solicitado no está disponible (%i)'
   const peticiones = renderSeguimiento([], '/seguimiento?envio=ausente', estado)
 
   expect(await screen.findByRole('alert')).toHaveTextContent('El envío solicitado no está disponible.')
-  expect(await screen.findByRole('combobox', { name: 'Envío en curso' })).toHaveValue('')
+  expect(screen.queryByRole('combobox', { name: 'Envío en curso' })).not.toBeInTheDocument()
   expect(screen.queryByRole('region', { name: 'Mapa del envío' })).not.toBeInTheDocument()
   expect(peticiones.mock.calls.map(([url]) => url)).toEqual(expect.arrayContaining(['/api/envios/ausente']))
   expect(peticiones.mock.calls.map(([url]) => url)).not.toContain('/api/envios/ausente/seguimiento')
@@ -149,6 +165,6 @@ it('no selecciona un envío activo si el parámetro explícito está vacío', as
   const peticiones = renderSeguimiento([], '/seguimiento?envio=')
 
   expect(screen.getByRole('alert')).toHaveTextContent('El envío solicitado no está disponible.')
-  expect(await screen.findByRole('combobox', { name: 'Envío en curso' })).toHaveValue('')
+  expect(screen.queryByRole('combobox', { name: 'Envío en curso' })).not.toBeInTheDocument()
   expect(peticiones).toHaveBeenCalledTimes(1)
 })
