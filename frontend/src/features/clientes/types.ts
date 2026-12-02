@@ -14,7 +14,11 @@ export interface Cliente extends Omit<ClienteRequest, 'tipoCliente'> {
 }
 
 export function nombreCliente(cliente: Cliente) {
-  return [cliente.primerNombre, cliente.segundoNombre, cliente.primerApellido, cliente.segundoApellido]
+  const apellido = cliente.tipoCliente === 'Empresa' && cliente.telefono === '-' && cliente.primerApellido === '-'
+    ? null
+    : cliente.primerApellido
+  return [cliente.primerNombre, cliente.segundoNombre, apellido, cliente.segundoApellido]
+    .map((parte) => parte?.trim())
     .filter(Boolean)
     .join(' ')
 }

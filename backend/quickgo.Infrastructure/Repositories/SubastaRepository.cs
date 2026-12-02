@@ -231,7 +231,7 @@ public class SubastaRepository : ISubastaRepository {
         var cliente = await _context.Clientes.IgnoreQueryFilters().FirstOrDefaultAsync(c => c.EmpresaId == empresaGanadora && c.PrimerNombre == clienteNombre && c.TipoCliente == "Empresa");
         if (cliente is null)
         {
-            cliente = new Cliente { Id = Guid.NewGuid(), EmpresaId = empresaGanadora, PrimerNombre = clienteNombre, PrimerApellido = "-", Telefono = "-", TipoCliente = "Empresa" };
+            cliente = new Cliente { Id = Guid.NewGuid(), EmpresaId = empresaGanadora, PrimerNombre = clienteNombre, TipoCliente = "Empresa" };
             _context.Clientes.Add(cliente);
             await _context.SaveChangesAsync();
         }

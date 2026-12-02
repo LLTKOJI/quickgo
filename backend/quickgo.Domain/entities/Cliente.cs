@@ -10,4 +10,16 @@ public class Cliente : IEmpresaScoped {
     public string Telefono { get; set; } = string.Empty;
     public string? Email { get; set; }
     public string TipoCliente { get; set; } = string.Empty;
+
+    public string NombreCompleto {
+        get {
+            // Las adjudicaciones antiguas colocaban un guion en el apellido y el teléfono.
+            var apellido = TipoCliente == "Empresa" && Telefono == "-" && PrimerApellido == "-"
+                ? null
+                : PrimerApellido;
+            return string.Join(" ", new[] { PrimerNombre, SegundoNombre, apellido, SegundoApellido }
+                .Select(parte => parte?.Trim())
+                .Where(parte => !string.IsNullOrEmpty(parte)));
+        }
+    }
 }
