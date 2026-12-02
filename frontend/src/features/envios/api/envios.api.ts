@@ -6,7 +6,7 @@ export function listarEnvios(filtro: EnvioFiltro = {}): Promise<Envio[]> {
 }
 
 export function obtenerEnvio(id: string): Promise<EnvioDetalle> {
-  return api<EnvioDetalle>(`/envios/${id}`)
+  return api<EnvioDetalle>(`/envios/${encodeURIComponent(id)}`)
 }
 
 export function cambiarEstadoEnvio(id: string, estado: EstadoEnvio): Promise<Envio> {
@@ -22,7 +22,7 @@ export interface PuntoSeguimiento {
 }
 
 export function listarSeguimiento(id: string): Promise<PuntoSeguimiento[]> {
-  return api<PuntoSeguimiento[]>(`/envios/${id}/seguimiento`)
+  return api<PuntoSeguimiento[]>(`/envios/${encodeURIComponent(id)}/seguimiento`)
 }
 
 export function registrarSeguimiento(id: string, lat: number, lng: number): Promise<PuntoSeguimiento> {
