@@ -3,7 +3,7 @@ import { cn } from '@/lib/cn'
 
 /** Superficie base: blanco, borde 1 px línea, radio 12 px (elevación del DS). */
 export function Card({ className, ...props }: HTMLAttributes<HTMLDivElement>) {
-  return <div className={cn('rounded-card border border-linea bg-blanco', className)} {...props} />
+  return <div className={cn('min-w-0 rounded-card border border-linea bg-blanco', className)} {...props} />
 }
 
 interface CardHeaderProps {

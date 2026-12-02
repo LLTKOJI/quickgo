@@ -77,7 +77,7 @@ export function CotizacionesPage() {
   }
 
   return (
-    <div className="mx-auto flex w-full max-w-6xl flex-col gap-6">
+    <div className="mx-auto flex w-full min-w-0 max-w-6xl flex-col gap-6">
       <PageHeader
         title="Cotizaciones"
         description="Revisa y acepta las cotizaciones de tu empresa. Puedes filtrar por estado."
@@ -118,8 +118,8 @@ export function CotizacionesPage() {
         </div>
       ) : (
         <>
-          <div className="overflow-x-auto rounded-card border border-linea bg-blanco shadow-sm">
-            <Table>
+          <div className="min-w-0 rounded-card border border-linea bg-blanco shadow-sm">
+            <Table aria-label="Cotizaciones">
               <TableHead>
                 <TableHeaderCell>Envío</TableHeaderCell>
                 <TableHeaderCell>Ruta</TableHeaderCell>

@@ -58,7 +58,7 @@ export function AppLayout() {
       )}
 
       <main key={pathname} className="min-w-0 px-4 py-8 sm:px-6 lg:px-8">
-        <div className="mx-auto flex max-w-7xl flex-col gap-8">
+        <div className="mx-auto flex min-w-0 max-w-7xl flex-col gap-8">
           <Outlet />
         </div>
       </main>
