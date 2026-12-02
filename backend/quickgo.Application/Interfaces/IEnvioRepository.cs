@@ -4,12 +4,26 @@ using quickgo.Domain.Enums;
 
 namespace quickgo.Application.Interfaces;
 
+/// <summary>Datos de un envio resueltos desde el propio envio, no desde datos sueltos del cliente.</summary>
+public sealed record DatosEnvioRelacionados(
+    Cliente? Cliente,
+    Direccion? Origen,
+    Direccion? Destino,
+    Vehiculo? Vehiculo,
+    Conductor? Conductor);
+
 public interface IEnvioRepository
 {
     Task<Cliente?> GetClienteAsync(Guid empresaId, Guid clienteId, CancellationToken ct = default);
     Task<Direccion?> GetDireccionAsync(Guid empresaId, Guid direccionId, CancellationToken ct = default);
     Task<Vehiculo?> GetVehiculoAsync(Guid empresaId, Guid vehiculoId, CancellationToken ct = default);
     Task<Conductor?> GetConductorAsync(Guid empresaId, Guid conductorId, CancellationToken ct = default);
+
+    /// <summary>
+    /// Resuelve cliente, direcciones, vehiculo y conductor a partir de un envio ya autorizado.
+    /// La consulta exige que el envio pertenezca a empresaId; nunca busca por ids sueltos.
+    /// </summary>
+    Task<DatosEnvioRelacionados?> GetDatosRelacionadosAsync(Guid empresaId, Guid envioId, CancellationToken ct = default);
     Task<bool> VehiculoTieneSeguroVigenteAsync(Guid empresaId, Guid vehiculoId, DateOnly hoy, CancellationToken ct = default);
     Task<bool> MonedaExisteAsync(string codigo, CancellationToken ct = default);
 

@@ -314,15 +314,19 @@ public class EnvioService
         _ => false
     };
 
-    private async Task<EnvioResponse> MapAsync(Envio e, CancellationToken ct)
+    private async Task<EnvioResponse> MapAsync(Envio e, CancellationToken ct) =>
+        (await MapConDatosAsync(e, ct)).Respuesta;
+
+    private async Task<(EnvioResponse Respuesta, DatosEnvioRelacionados? Datos)> MapConDatosAsync(Envio e, CancellationToken ct)
     {
-        var empresaDatos = _tenant.TipoEmpresa == nameof(TipoEmpresa.Contratante) ? e.EmpresaId : _tenant.EmpresaId!.Value;
-        var cliente = await _repo.GetClienteAsync(empresaDatos, e.ClienteId, ct);
-        var origen = await _repo.GetDireccionAsync(empresaDatos, e.OrigenDireccionId, ct);
-        var destino = await _repo.GetDireccionAsync(empresaDatos, e.DestinoDireccionId, ct);
-        var vehiculo = e.VehiculoId.HasValue ? await _repo.GetVehiculoAsync(empresaDatos, e.VehiculoId.Value, ct) : null;
-        var conductor = e.ConductorId.HasValue ? await _repo.GetConductorAsync(empresaDatos, e.ConductorId.Value, ct) : null;
-        return new EnvioResponse
+        // Los datos relacionados se resuelven desde el envío ya autorizado y su empresa dueña.
+        var datos = await _repo.GetDatosRelacionadosAsync(e.EmpresaId, e.Id, ct);
+        var cliente = datos?.Cliente;
+        var origen = datos?.Origen;
+        var destino = datos?.Destino;
+        var vehiculo = datos?.Vehiculo;
+        var conductor = datos?.Conductor;
+        var respuesta = new EnvioResponse
         {
             Id = e.Id, ClienteId = e.ClienteId, ClienteNombre = NombreCliente(cliente),
             SubastaId = e.SubastaId, OrigenDireccionId = e.OrigenDireccionId, DestinoDireccionId = e.DestinoDireccionId,
@@ -331,15 +335,12 @@ public class EnvioService
             PesoKg = e.PesoKg, VolumenM3 = e.VolumenM3, FechaProgramada = e.FechaProgramada, Tarifa = e.Tarifa, CostoExterno = e.CostoExterno,
             VehiculoPlaca = vehiculo?.Placa, ConductorNombre = conductor?.Usuario?.NombreCompleto
         };
+        return (respuesta, datos);
     }
 
     private async Task<EnvioDetalleResponse> MapDetalleAsync(Envio e, CancellationToken ct)
     {
-        var baseResp = await MapAsync(e, ct);
-        var empresaDatos = _tenant.TipoEmpresa == nameof(TipoEmpresa.Contratante) ? e.EmpresaId : _tenant.EmpresaId!.Value;
-        var origen = await _repo.GetDireccionAsync(empresaDatos, e.OrigenDireccionId, ct);
-        var destino = await _repo.GetDireccionAsync(empresaDatos, e.DestinoDireccionId, ct);
-        // Vehículo y conductor ya vienen resueltos en baseResp (MapAsync).
+        var (baseResp, datos) = await MapConDatosAsync(e, ct);
         return new EnvioDetalleResponse
         {
             Id = baseResp.Id, ClienteId = baseResp.ClienteId, ClienteNombre = baseResp.ClienteNombre, SubastaId = baseResp.SubastaId,
@@ -348,7 +349,7 @@ public class EnvioService
             VehiculoId = baseResp.VehiculoId, ConductorId = baseResp.ConductorId, TipoServicio = baseResp.TipoServicio, Estado = baseResp.Estado,
             PesoKg = baseResp.PesoKg, VolumenM3 = baseResp.VolumenM3, FechaProgramada = baseResp.FechaProgramada, Tarifa = baseResp.Tarifa, CostoExterno = baseResp.CostoExterno,
             VehiculoPlaca = baseResp.VehiculoPlaca, ConductorNombre = baseResp.ConductorNombre,
-            Origen = ToDir(origen), Destino = ToDir(destino)
+            Origen = ToDir(datos?.Origen), Destino = ToDir(datos?.Destino)
         };
     }
 
