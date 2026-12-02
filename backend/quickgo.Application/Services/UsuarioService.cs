@@ -84,8 +84,12 @@ public class UsuarioService {
             return NoExiste();
         }
 
-        var rol = await ValidarRolAsync(empresaId, request.RolId,
-            permitirConductor: usuario.Rol?.Nombre == Roles.Conductor);
+        var esConductor = usuario.Rol?.Nombre == Roles.Conductor;
+        if (esConductor && request.RolId != usuario.RolId) {
+            return Resultado<UsuarioResponse>.Invalido("RolId", "No se puede cambiar el rol de un conductor.");
+        }
+
+        var rol = await ValidarRolAsync(empresaId, request.RolId, permitirConductor: esConductor);
         if (rol.Error is not null) {
             return Resultado<UsuarioResponse>.Invalido("RolId", rol.Mensaje!);
         }

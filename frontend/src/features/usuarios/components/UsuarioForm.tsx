@@ -4,7 +4,7 @@ import type { TipoEmpresa } from '@/features/login/types'
 import { extraerMensajeError } from '../api/usuarios.api'
 import { useRoles } from '../api/usuarios.queries'
 import type { Usuario } from '../types'
-import { rolesCompatibles, rolesParaCrearUsuario } from './rolesCompatibles'
+import { rolesParaGestionarUsuario } from './rolesCompatibles'
 import { UsuarioFormDialog } from './UsuarioFormDialog'
 
 interface UsuarioFormProps {
@@ -24,8 +24,6 @@ export function UsuarioForm({ usuario, tipoEmpresa, onCancel, onSaved }: Usuario
       <Button variant="secondary" onClick={onCancel}>Cancelar</Button>
     </Alert>
   )
-  const disponibles = usuario
-    ? rolesCompatibles(roles.data, tipoEmpresa)
-    : rolesParaCrearUsuario(roles.data, tipoEmpresa)
+  const disponibles = rolesParaGestionarUsuario(roles.data, tipoEmpresa)
   return <UsuarioFormDialog usuario={usuario ?? null} roles={disponibles} onClose={onCancel} onSaved={onSaved} />
 }

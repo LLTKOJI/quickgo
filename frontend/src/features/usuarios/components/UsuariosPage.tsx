@@ -13,7 +13,7 @@ import { getSession } from '@/lib/session'
 import { extraerMensajeError } from '../api/usuarios.api'
 import { useDesactivarUsuario, useRoles, useUsuarios } from '../api/usuarios.queries'
 import { ROL_LABEL } from '@/lib/roles'
-import { rolesCompatibles, rolesParaCrearUsuario } from './rolesCompatibles'
+import { rolesParaGestionarUsuario } from './rolesCompatibles'
 import { UsuarioFormDialog } from './UsuarioFormDialog'
 import type { Usuario } from '../types'
 
@@ -34,10 +34,8 @@ export function UsuariosPage() {
   const [errorDesactivar, setErrorDesactivar] = useState<string | null>(null)
 
   const roles = useMemo(
-    () => usuarioEditando
-      ? rolesCompatibles(rolesQuery.data ?? [], session?.tipoEmpresa)
-      : rolesParaCrearUsuario(rolesQuery.data ?? [], session?.tipoEmpresa),
-    [rolesQuery.data, session?.tipoEmpresa, usuarioEditando],
+    () => rolesParaGestionarUsuario(rolesQuery.data ?? [], session?.tipoEmpresa),
+    [rolesQuery.data, session?.tipoEmpresa],
   )
   const lista = usuarios.data ?? []
   const visibles = lista.filter((usuario) => {
@@ -196,7 +194,7 @@ export function UsuariosPage() {
                           <button
                             type="button"
                             aria-label={`Editar ${usuario.nombreCompleto}`}
-                            disabled={rolesQuery.isError || roles.length === 0}
+                            disabled={usuario.rol !== 'Conductor' && (rolesQuery.isError || roles.length === 0)}
                             onClick={() => abrirEditar(usuario)}
                             className="flex size-10 items-center justify-center rounded-control text-asfalto-3 hover:bg-papel hover:text-asfalto"
                           >

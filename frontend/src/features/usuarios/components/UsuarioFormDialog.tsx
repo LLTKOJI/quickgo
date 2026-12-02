@@ -38,6 +38,7 @@ export function UsuarioFormDialog({ usuario, roles, onClose, onSaved }: UsuarioF
   const crear = useCrearUsuario()
   const actualizar = useActualizarUsuario()
   const editando = usuario !== null
+  const rolSoloLectura = usuario?.rol === 'Conductor'
   const guardando = crear.isPending || actualizar.isPending
   const {
     register,
@@ -72,7 +73,7 @@ export function UsuarioFormDialog({ usuario, roles, onClose, onSaved }: UsuarioF
       primerApellido: values.primerApellido.trim(),
       segundoApellido: nullable(values.segundoApellido),
       telefono: nullable(values.telefono),
-      rolId: values.rolId,
+      rolId: rolSoloLectura ? usuario.rolId : values.rolId,
     }
     try {
       if (usuario) {
@@ -115,7 +116,9 @@ export function UsuarioFormDialog({ usuario, roles, onClose, onSaved }: UsuarioF
               {editando ? 'Editar usuario' : 'Agregar usuario'}
             </h2>
             <p className="mt-1 text-label text-asfalto-3">
-              {editando ? 'Actualiza los datos y el rol. El email no se puede cambiar.' : 'Registra una persona con acceso a QuickGo.'}
+              {rolSoloLectura ? 'Actualiza los datos del conductor. El rol y el correo no se pueden cambiar.'
+                : editando ? 'Actualiza los datos y el rol. El correo no se puede cambiar.'
+                  : 'Registra una persona con acceso a QuickGo.'}
             </p>
           </div>
           <button
@@ -137,7 +140,12 @@ export function UsuarioFormDialog({ usuario, roles, onClose, onSaved }: UsuarioF
           <TextField label="Primer apellido" autoComplete="family-name" maxLength={60} error={errors.primerApellido?.message} {...register('primerApellido')} />
           <TextField label="Segundo apellido" optional maxLength={60} error={errors.segundoApellido?.message} {...register('segundoApellido')} />
           <TextField label="Teléfono" optional type="tel" autoComplete="tel" maxLength={30} error={errors.telefono?.message} {...register('telefono')} />
-          <SelectField
+          {rolSoloLectura ? (
+            <>
+              <TextField label="Rol" value="Conductor" readOnly />
+              <input type="hidden" {...register('rolId')} />
+            </>
+          ) : <SelectField
             label="Rol"
             hint={usuario ? undefined : 'Los conductores se registran desde la sección Conductores'}
             error={errors.rolId?.message}
@@ -149,7 +157,7 @@ export function UsuarioFormDialog({ usuario, roles, onClose, onSaved }: UsuarioF
                 {rol.nombre}
               </option>
             ))}
-          </SelectField>
+          </SelectField>}
           {usuario ? (
             <TextField label="Email" value={usuario.email} readOnly />
           ) : (
@@ -171,7 +179,7 @@ export function UsuarioFormDialog({ usuario, roles, onClose, onSaved }: UsuarioF
           <Button type="button" variant="secondary" onClick={onClose} disabled={guardando}>
             Cancelar
           </Button>
-          <Button type="submit" loading={guardando} disabled={roles.length === 0}>
+          <Button type="submit" loading={guardando} disabled={!rolSoloLectura && roles.length === 0}>
             {editando ? 'Guardar cambios' : 'Crear usuario'}
           </Button>
         </div>

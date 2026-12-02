@@ -214,6 +214,12 @@ public class IdentidadTests {
         Assert.Equal("Cambiado", r.Valor!.PrimerNombre);
         Assert.Equal(Entorno.IdRol(Roles.Conductor), r.Valor.RolId);
         Assert.True(await s.Db.Conductores.AnyAsync(c => c.Id == usuario.Id));
+
+        var cambioDeRol = await s.Usuarios.ActualizarAsync(usuario.Id,
+            new ActualizarUsuarioRequest("Cambiado", null, "Apellido", null, null, Entorno.IdRol(Roles.Despachador)));
+
+        Assert.False(cambioDeRol.Exito);
+        Assert.Equal(Entorno.IdRol(Roles.Conductor), usuario.RolId);
     }
 
     [Fact]

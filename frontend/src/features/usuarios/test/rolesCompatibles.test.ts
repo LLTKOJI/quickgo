@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import type { Rol } from '../types'
-import { rolesCompatibles, rolesParaCrearUsuario } from '../components/rolesCompatibles'
+import { rolesParaGestionarUsuario } from '../components/rolesCompatibles'
 
 const roles: Rol[] = [
   { id: 'rol-admin', nombre: 'Admin', descripcion: null },
@@ -10,15 +10,15 @@ const roles: Rol[] = [
 ]
 
 describe('roles de usuarios', () => {
-  it('oculta Conductor al crear un usuario de una transportista', () => {
-    const nombres = rolesParaCrearUsuario(roles, 'Transportista').map((rol) => rol.nombre)
+  it('solo ofrece Admin y Despachador al crear o editar un usuario de una transportista', () => {
+    const nombres = rolesParaGestionarUsuario(roles, 'Transportista').map((rol) => rol.nombre)
 
     expect(nombres).toEqual(['Admin', 'Despachador'])
   })
 
-  it('mantiene Conductor al editar un usuario existente', () => {
-    const nombres = rolesCompatibles(roles, 'Transportista').map((rol) => rol.nombre)
+  it('nunca ofrece roles de transportista para una empresa contratante', () => {
+    const nombres = rolesParaGestionarUsuario(roles, 'Contratante').map((rol) => rol.nombre)
 
-    expect(nombres).toContain('Conductor')
+    expect(nombres).toEqual(['Admin', 'Contratante'])
   })
 })
