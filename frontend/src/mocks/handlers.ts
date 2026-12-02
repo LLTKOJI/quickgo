@@ -1,4 +1,6 @@
 import { ApiError } from '@/lib/http'
+import { coincideBusqueda, terminosBusqueda } from '@/lib/busqueda'
+import { nombreCliente } from '@/features/clientes/types'
 import type { ActualizarUsuarioRequest, CrearUsuarioRequest, Usuario } from '@/features/usuarios/types'
 import type { Envio, EnvioDetalle } from '@/features/envios/types'
 import type { ActualizarConductorRequest, Conductor, CrearConductorRequest } from '@/features/conductores/api/conductores.api'
@@ -258,8 +260,10 @@ export async function mockRequest<T>(path: string, { method, body, token }: Mock
   }
 
   if (route === 'GET /clientes') {
-    requireRole(token, ['Admin', 'Despachador'])
-    return clientes as T
+    requireEmpresaTransportista(token)
+    const terminos = terminosBusqueda(params.get('buscar') ?? '')
+    return clientes.filter((cliente) => coincideBusqueda(terminos, cliente.primerNombre, cliente.segundoNombre,
+      cliente.primerApellido, cliente.segundoApellido, cliente.telefono)) as T
   }
 
   if (route === 'GET /usuarios') {
@@ -441,8 +445,7 @@ export async function mockRequest<T>(path: string, { method, body, token }: Mock
     const envio = {
       id: crypto.randomUUID(),
       clienteId: cliente.id,
-      clienteNombre: [cliente.primerNombre, cliente.segundoNombre, cliente.primerApellido, cliente.segundoApellido]
-        .filter(Boolean).join(' '),
+      clienteNombre: nombreCliente(cliente),
       subastaId: null,
       origenDireccionId: origen.id,
       destinoDireccionId: destino.id,

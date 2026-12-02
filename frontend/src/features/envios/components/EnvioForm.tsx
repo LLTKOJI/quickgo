@@ -4,6 +4,8 @@ import { useForm } from 'react-hook-form'
 import { Link, useNavigate } from 'react-router'
 import { z } from 'zod'
 import { api } from '@/lib/api'
+import { useClientes } from '@/features/clientes/api/clientes.queries'
+import { nombreCliente } from '@/features/clientes/types'
 import { listarDirecciones } from '@/features/subastas/api/catalogos.api'
 import { enviosKeys } from '../api/envios.queries'
 import type { Envio } from '../types'
@@ -26,7 +28,6 @@ const schema = z.object({
 })
 
 type Valores = z.infer<typeof schema>
-type Cliente = { id: string; primerNombre: string; primerApellido: string }
 const campo = 'w-full rounded-control border border-linea bg-blanco p-2'
 
 function fechaLocal(valor?: string) {
@@ -38,7 +39,7 @@ function fechaLocal(valor?: string) {
 export function EnvioForm({ envio }: { envio?: Envio }) {
   const navigate = useNavigate()
   const queryClient = useQueryClient()
-  const clientes = useQuery({ queryKey: ['envios', 'clientes'], queryFn: () => api<Cliente[]>('/clientes') })
+  const clientes = useClientes()
   const direcciones = useQuery({ queryKey: ['envios', 'direcciones'], queryFn: listarDirecciones })
   const { register, handleSubmit, formState: { errors } } = useForm<Valores>({
     resolver: zodResolver(schema), mode: 'onChange',
@@ -72,7 +73,7 @@ export function EnvioForm({ envio }: { envio?: Envio }) {
         onSubmit={handleSubmit((valores) => guardar.mutate(valores))}>
         <label>Cliente
           <select className={campo} {...register('clienteId')}><option value="">Selecciona</option>
-            {clientes.data?.map((c) => <option key={c.id} value={c.id}>{c.primerNombre} {c.primerApellido}</option>)}
+            {clientes.data?.map((cliente) => <option key={cliente.id} value={cliente.id}>{nombreCliente(cliente)}</option>)}
           </select>
         </label>
         <label>Servicio

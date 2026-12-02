@@ -1,4 +1,5 @@
 import type { EnvioDetalle } from '@/features/envios/types'
+import type { Cliente } from '@/features/clientes/types'
 import type { Conductor } from '@/features/conductores/api/conductores.api'
 import type { Rol, Usuario } from '@/features/usuarios/types'
 import type { LoginResponse } from '@/features/login/types'
@@ -246,13 +247,16 @@ export const direcciones: DireccionOpcion[] = [
   direccion(LCE, 'Almacén La Ceiba, 1 avenida', 'Barrio El Centro'),
 ]
 
-export const clientes = [
+export const clientes: Cliente[] = [
   {
     id: 'c-1',
     primerNombre: 'Agro Insumos',
     segundoNombre: null,
     primerApellido: 'Honduras S.A.',
     segundoApellido: null,
+    telefono: '2222-1010',
+    email: null,
+    tipoCliente: 'Empresa',
   },
   {
     id: 'c-2',
@@ -260,6 +264,9 @@ export const clientes = [
     segundoNombre: null,
     primerApellido: 'del Caribe',
     segundoApellido: null,
+    telefono: '2222-2020',
+    email: null,
+    tipoCliente: 'Empresa',
   },
 ]
 
