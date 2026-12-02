@@ -4,7 +4,7 @@ import { AuthLayout } from '@/layouts/AuthLayout'
 import { NAV_ITEMS } from '@/layouts/navigation'
 import { PlaceholderPage } from '@/layouts/PlaceholderPage'
 import { CargaRuta } from './CargaRuta'
-import { GuestOnly, RequireRole, RequireSession } from './guards'
+import { GuestOnly, RequirePermission, RequireSession } from './guards'
 import {
   CatalogosPage,
   ClientesPage,
@@ -21,6 +21,7 @@ import {
   FacturasPage,
   LoginPage,
   MiEmpresaPage,
+  MiPerfilPage,
   MiViajePage,
   PublicarSubastaPage,
   PujarPage,
@@ -35,43 +36,44 @@ import {
 } from './lazyPages'
 
 // Rutas con pantalla propia; NAV_ITEMS que no estén aquí caen en PlaceholderPage.
-const CONSTRUIDOS = new Set(['/panel', '/subastas', '/subastas/nueva', '/vehiculos', '/envios', '/conductores', '/usuarios', '/contactos', '/direcciones', '/mi-empresa', '/clientes', '/catalogos', '/facturas', '/cotizaciones', '/seguimiento', '/mi-viaje'])
+const CONSTRUIDOS = new Set(['/panel', '/subastas', '/subastas/nueva', '/vehiculos', '/envios', '/conductores', '/usuarios', '/contactos', '/direcciones', '/mi-empresa', '/clientes', '/catalogos', '/facturas', '/cotizaciones', '/seguimiento', '/mi-viaje', '/mi-perfil'])
 
 const moduleRoutes = NAV_ITEMS.filter((item) => !CONSTRUIDOS.has(item.path)).map((item) => ({
   path: item.path,
   element: (
-    <RequireRole roles={item.roles} tipoEmpresa={item.tipoEmpresa}>
+    <RequirePermission permiso={item.permiso}>
       <PlaceholderPage item={item} />
-    </RequireRole>
+    </RequirePermission>
   ),
 }))
 
 const subastasRoutes = [
-  { path: '/subastas', element: <RequireRole roles={['Admin', 'Despachador', 'Contratante']}><SubastasPage /></RequireRole> },
-  { path: '/subastas/nueva', element: <RequireRole roles={['Admin', 'Contratante']} tipoEmpresa="Contratante"><PublicarSubastaPage /></RequireRole> },
-  { path: '/subastas/:id', element: <RequireRole roles={['Admin', 'Contratante']} tipoEmpresa="Contratante"><SubastaDetallePage /></RequireRole> },
-  { path: '/subastas/:id/pujar', element: <RequireRole roles={['Admin', 'Despachador']} tipoEmpresa="Transportista"><PujarPage /></RequireRole> },
+  { path: '/subastas', element: <RequirePermission permiso="subastas.ver"><SubastasPage /></RequirePermission> },
+  { path: '/subastas/nueva', element: <RequirePermission permiso="subastas.publicar"><PublicarSubastaPage /></RequirePermission> },
+  { path: '/subastas/:id', element: <RequirePermission permiso="subastas.publicar"><SubastaDetallePage /></RequirePermission> },
+  { path: '/subastas/:id/pujar', element: <RequirePermission permiso="subastas.pujar"><PujarPage /></RequirePermission> },
 ]
 
 const vehiculosRoutes = [
-  { path: '/vehiculos', element: <RequireRole roles={['Admin', 'Despachador', 'Conductor']} tipoEmpresa="Transportista"><VehiculosPage /></RequireRole> },
-  { path: '/vehiculos/nuevo', element: <RequireRole roles={['Admin', 'Despachador']} tipoEmpresa="Transportista"><VehiculoNuevoPage /></RequireRole> },
-  { path: '/vehiculos/:id', element: <RequireRole roles={['Admin', 'Despachador', 'Conductor']} tipoEmpresa="Transportista"><VehiculoDetallePage /></RequireRole> },
+  { path: '/vehiculos', element: <RequirePermission permiso="flota.gestionar"><VehiculosPage /></RequirePermission> },
+  { path: '/vehiculos/nuevo', element: <RequirePermission permiso="flota.gestionar"><VehiculoNuevoPage /></RequirePermission> },
+  { path: '/vehiculos/:id', element: <RequirePermission permiso="flota.gestionar"><VehiculoDetallePage /></RequirePermission> },
 ]
 
 const enviosRoutes = [
-  { path: '/mi-viaje', element: <RequireRole roles={['Conductor']} tipoEmpresa="Transportista"><MiViajePage /></RequireRole> },
-  { path: '/envios', element: <RequireRole roles={['Admin', 'Despachador', 'Conductor', 'Contratante']}><EnviosLista /></RequireRole> },
-  { path: '/envios/nuevo', element: <RequireRole roles={['Admin', 'Despachador']} tipoEmpresa="Transportista"><EnvioForm /></RequireRole> },
-  { path: '/envios/:id', element: <RequireRole roles={['Admin', 'Despachador', 'Conductor', 'Contratante']}><EnvioDetallePage /></RequireRole> },
-  { path: '/envios/:id/editar', element: <RequireRole roles={['Admin', 'Despachador']} tipoEmpresa="Transportista"><EnvioDetallePage editar /></RequireRole> },
-  { path: '/seguimiento', element: <RequireRole roles={['Admin', 'Despachador', 'Conductor', 'Contratante']}><SeguimientoPage /></RequireRole> },
+  { path: '/mi-viaje', element: <RequirePermission permiso="conductor.perfil"><MiViajePage /></RequirePermission> },
+  { path: '/envios', element: <RequirePermission permiso="envios.ver"><EnviosLista /></RequirePermission> },
+  { path: '/envios/nuevo', element: <RequirePermission permiso="envios.gestionar"><EnvioForm /></RequirePermission> },
+  { path: '/envios/:id', element: <RequirePermission permiso="envios.ver"><EnvioDetallePage /></RequirePermission> },
+  { path: '/envios/:id/editar', element: <RequirePermission permiso="envios.gestionar"><EnvioDetallePage editar /></RequirePermission> },
+  { path: '/seguimiento', element: <RequirePermission permiso="envios.ver"><SeguimientoPage /></RequirePermission> },
 ]
 
 const conductoresRoutes = [
-  { path: '/conductores', element: <RequireRole roles={['Admin', 'Despachador', 'Conductor']} tipoEmpresa="Transportista"><ConductoresPage /></RequireRole> },
-  { path: '/conductores/nuevo', element: <RequireRole roles={['Admin', 'Despachador']} tipoEmpresa="Transportista"><ConductorNuevoPage /></RequireRole> },
-  { path: '/conductores/:id', element: <RequireRole roles={['Admin', 'Despachador', 'Conductor']} tipoEmpresa="Transportista"><ConductorDetallePage /></RequireRole> },
+  { path: '/conductores', element: <RequirePermission permiso="flota.gestionar"><ConductoresPage /></RequirePermission> },
+  { path: '/conductores/nuevo', element: <RequirePermission permiso="flota.gestionar"><ConductorNuevoPage /></RequirePermission> },
+  { path: '/conductores/:id', element: <RequirePermission permiso="flota.gestionar"><ConductorDetallePage /></RequirePermission> },
+  { path: '/mi-perfil', element: <RequirePermission permiso="conductor.perfil"><MiPerfilPage /></RequirePermission> },
 ]
 
 export const router = createBrowserRouter([
@@ -100,14 +102,14 @@ export const router = createBrowserRouter([
         ...vehiculosRoutes,
         ...enviosRoutes,
         ...conductoresRoutes,
-        { path: '/catalogos', element: <RequireRole roles={['Admin']}><CatalogosPage /></RequireRole> },
-        { path: '/usuarios', element: <RequireRole roles={['Admin']} tipoEmpresa="Transportista"><UsuariosPage /></RequireRole> },
-        { path: '/clientes', element: <RequireRole roles={['Admin', 'Despachador']} tipoEmpresa="Transportista"><ClientesPage /></RequireRole> },
-        { path: '/contactos', element: <RequireRole roles={['Admin', 'Contratante']} tipoEmpresa="Contratante"><ContactosPage /></RequireRole> },
-        { path: '/direcciones', element: <RequireRole roles={['Admin', 'Contratante']} tipoEmpresa="Contratante"><DireccionesPage /></RequireRole> },
-        { path: '/mi-empresa', element: <RequireRole roles={['Admin']} tipoEmpresa="Contratante"><MiEmpresaPage /></RequireRole> },
-        { path: '/facturas', element: <RequireRole roles={['Admin', 'Despachador']} tipoEmpresa="Transportista"><FacturasPage /></RequireRole> },
-        { path: '/cotizaciones', element: <RequireRole roles={['Admin', 'Despachador']} tipoEmpresa="Transportista"><CotizacionesPage /></RequireRole> },
+        { path: '/catalogos', element: <RequirePermission permiso="catalogos.administrar"><CatalogosPage /></RequirePermission> },
+        { path: '/usuarios', element: <RequirePermission permiso="usuarios.gestionar"><UsuariosPage /></RequirePermission> },
+        { path: '/clientes', element: <RequirePermission permiso="clientes.gestionar"><ClientesPage /></RequirePermission> },
+        { path: '/contactos', element: <RequirePermission permiso="contactos.gestionar"><ContactosPage /></RequirePermission> },
+        { path: '/direcciones', element: <RequirePermission permiso="direcciones.gestionar"><DireccionesPage /></RequirePermission> },
+        { path: '/mi-empresa', element: <RequirePermission permiso="empresa.administrar"><MiEmpresaPage /></RequirePermission> },
+        { path: '/facturas', element: <RequirePermission permiso="facturas.ver"><FacturasPage /></RequirePermission> },
+        { path: '/cotizaciones', element: <RequirePermission permiso="cotizaciones.ver"><CotizacionesPage /></RequirePermission> },
         ...moduleRoutes,
       ]},
     ],

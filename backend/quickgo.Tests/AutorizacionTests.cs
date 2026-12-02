@@ -27,8 +27,9 @@ public class AutorizacionTests {
         yield return Fila(typeof(ConductoresController), nameof(ConductoresController.Crear), Roles.Admin, Roles.Despachador);
         yield return Fila(typeof(ConductoresController), nameof(ConductoresController.Editar), Roles.Admin, Roles.Despachador);
         yield return Fila(typeof(ConductoresController), nameof(ConductoresController.LicenciasPorVencer), Roles.Admin, Roles.Despachador);
-        yield return Fila(typeof(ConductoresController), nameof(ConductoresController.Listar), Roles.Admin, Roles.Despachador, Roles.Conductor);
-        yield return Fila(typeof(ConductoresController), nameof(ConductoresController.Obtener), Roles.Admin, Roles.Despachador, Roles.Conductor);
+        yield return Fila(typeof(ConductoresController), nameof(ConductoresController.Listar), Roles.Admin, Roles.Despachador);
+        yield return Fila(typeof(ConductoresController), nameof(ConductoresController.Obtener), Roles.Admin, Roles.Despachador);
+        yield return Fila(typeof(ConductoresController), nameof(ConductoresController.MiPerfil), Roles.Conductor);
         yield return Fila(typeof(FacturasController), nameof(FacturasController.CrearFactura), Roles.Admin);
         yield return Fila(typeof(FacturasController), nameof(FacturasController.GetFacturas), Roles.Admin, Roles.Despachador);
         yield return Fila(typeof(FacturasController), nameof(FacturasController.GetFactura), Roles.Admin, Roles.Despachador);

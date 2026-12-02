@@ -4,13 +4,15 @@ const STORAGE_KEY = 'quickgo.session'
 
 export type Session = LoginResponse
 
-export function saveSession(session: Session): void {
-  const tipoEmpresa =
-    String(session.tipoEmpresa).toLowerCase() === 'contratante'
-      ? 'Contratante'
-      : 'Transportista'
+function normalizarTipoEmpresa(tipo: unknown): Session['tipoEmpresa'] | null {
+  const valor = String(tipo).toLowerCase()
+  if (valor === 'contratante') return 'Contratante'
+  if (valor === 'transportista') return 'Transportista'
+  return null
+}
 
-  localStorage.setItem(STORAGE_KEY, JSON.stringify({ ...session, tipoEmpresa }))
+export function saveSession(session: Session): void {
+  localStorage.setItem(STORAGE_KEY, JSON.stringify({ ...session, tipoEmpresa: normalizarTipoEmpresa(session.tipoEmpresa) }))
 }
 
 export function clearSession(): void {
@@ -24,17 +26,12 @@ export function getSession(): Session | null {
   try {
     const session = JSON.parse(raw) as Session
     const expiraEn = Date.parse(session.expiraEn)
-    if (!session.token || !Number.isFinite(expiraEn) || expiraEn <= Date.now()) {
+    const tipoEmpresa = normalizarTipoEmpresa(session.tipoEmpresa)
+    if (!session.token || !tipoEmpresa || !Number.isFinite(expiraEn) || expiraEn <= Date.now()) {
       clearSession()
       return null
     }
-    return {
-      ...session,
-      tipoEmpresa:
-        String(session.tipoEmpresa).toLowerCase() === 'contratante'
-          ? 'Contratante'
-          : 'Transportista',
-    }
+    return { ...session, tipoEmpresa }
   } catch {
     clearSession()
     return null

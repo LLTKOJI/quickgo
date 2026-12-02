@@ -1,5 +1,5 @@
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
-import { render, screen } from '@testing-library/react'
+import { render, screen, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { MemoryRouter, Route, Routes } from 'react-router'
 import { afterEach, describe, expect, it, vi } from 'vitest'
@@ -83,6 +83,28 @@ describe('flujos de conductores', () => {
     expect(screen.getByText('Vigente')).toBeInTheDocument()
     expect(screen.getByText('Finalizada')).toBeInTheDocument()
     expect(screen.getByText(/vencida/)).toBeInTheDocument()
+  })
+
+  it('permite reintentar el historial sin ocultar el perfil del conductor', async () => {
+    let intentosHistorial = 0
+    vi.stubGlobal('fetch', vi.fn((url: string) => {
+      if (url === listaUrl) return json([conductor])
+      if (url === detalleUrl) return json(conductor)
+      if (url === `${detalleUrl}/asignaciones`) {
+        return ++intentosHistorial === 1 ? json({ detail: 'Historial temporalmente no disponible.' }, 503) : json([])
+      }
+      return json({}, 404)
+    }))
+    const user = abrirConductores('Conductor')
+
+    await user.click(await screen.findByRole('link', { name: conductor.nombreCompleto }))
+    const alerta = await screen.findByRole('alert')
+    expect(alerta).toHaveTextContent('Historial temporalmente no disponible.')
+    expect(screen.getByRole('heading', { name: conductor.nombreCompleto })).toBeVisible()
+    expect(screen.queryByText('Este conductor aún no tiene asignaciones.')).not.toBeInTheDocument()
+
+    await user.click(within(alerta).getByRole('button', { name: 'Reintentar' }))
+    expect(await screen.findByText('Este conductor aún no tiene asignaciones.')).toBeVisible()
   })
 
   it('registra un externo desde el alta dedicada y abre su detalle', async () => {

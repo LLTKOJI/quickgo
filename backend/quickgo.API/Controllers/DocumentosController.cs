@@ -1,4 +1,6 @@
+using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
+using quickgo.API.Security;
 using quickgo.Application.Features.Vehiculo.DTOs;
 using quickgo.Application.Interfaces;
 using quickgo.Domain.Enums;
@@ -6,6 +8,7 @@ using quickgo.Domain.Enums;
 namespace quickgo.API.Controllers;
 
 [ApiController]
+[Authorize(Policy = Politicas.EmpresaTransportista)]
 [Route("api/documentos")]
 public class DocumentosController : TenantControllerBase
 {

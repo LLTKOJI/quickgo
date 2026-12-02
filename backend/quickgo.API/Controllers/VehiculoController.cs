@@ -1,4 +1,6 @@
+using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
+using quickgo.API.Security;
 using quickgo.Application.Features.Asignacion.DTOs;
 using quickgo.Application.Features.Vehiculo;
 using quickgo.Application.Features.Vehiculo.DTOs;
@@ -9,6 +11,7 @@ using quickgo.Domain.Enums;
 namespace quickgo.API.Controllers;
 
 [ApiController]
+[Authorize(Policy = Politicas.EmpresaTransportista)]
 [Route("api/vehiculos")]
 public class VehiculoController : TenantControllerBase
 {
@@ -28,7 +31,7 @@ public class VehiculoController : TenantControllerBase
 
     [HttpGet]
     [EndpointSummary("Listar vehiculos")]
-    [EndpointDescription("Roles: Admin, Despachador, Conductor. Lista vehiculos de la empresa. Filtros opcionales por estado, tipoVehiculoId e incluirBaja.")]
+    [EndpointDescription("Roles: Admin, Despachador. Lista vehiculos de la empresa. Filtros opcionales por estado, tipoVehiculoId e incluirBaja.")]
     [ProducesResponseType(typeof(IEnumerable<VehiculoResponseDTO>), StatusCodes.Status200OK)]
     [ProducesResponseType(StatusCodes.Status401Unauthorized)]
     [ProducesResponseType(StatusCodes.Status403Forbidden)]
@@ -41,7 +44,7 @@ public class VehiculoController : TenantControllerBase
             return Unauthorized();
         }
 
-        if (!HasAnyRole("Admin", "Despachador", "Conductor"))
+        if (!HasAnyRole("Admin", "Despachador"))
         {
             return Forbid();
         }
@@ -63,7 +66,7 @@ public class VehiculoController : TenantControllerBase
 
     [HttpGet("{id:guid}")]
     [EndpointSummary("Obtener vehiculo por id")]
-    [EndpointDescription("Roles: Admin, Despachador, Conductor. Devuelve el vehiculo de la empresa. Si no existe o es de otra empresa responde 404.")]
+    [EndpointDescription("Roles: Admin, Despachador. Devuelve el vehiculo de la empresa. Si no existe o es de otra empresa responde 404.")]
     [ProducesResponseType(typeof(VehiculoResponseDTO), StatusCodes.Status200OK)]
     [ProducesResponseType(StatusCodes.Status401Unauthorized)]
     [ProducesResponseType(StatusCodes.Status403Forbidden)]
@@ -75,7 +78,7 @@ public class VehiculoController : TenantControllerBase
             return Unauthorized();
         }
 
-        if (!HasAnyRole("Admin", "Despachador", "Conductor"))
+        if (!HasAnyRole("Admin", "Despachador"))
         {
             return Forbid();
         }
@@ -312,7 +315,7 @@ public class VehiculoController : TenantControllerBase
 
     [HttpGet("{id:guid}/asignaciones")]
     [EndpointSummary("Listar asignaciones del vehiculo")]
-    [EndpointDescription("Roles: Admin, Despachador, Conductor. El conductor solo ve sus propias asignaciones sobre ese vehiculo.")]
+    [EndpointDescription("Roles: Admin, Despachador. Devuelve las asignaciones del vehículo de su empresa.")]
     [ProducesResponseType(typeof(IEnumerable<AsignacionResponseDTO>), StatusCodes.Status200OK)]
     [ProducesResponseType(StatusCodes.Status401Unauthorized)]
     [ProducesResponseType(StatusCodes.Status403Forbidden)]
@@ -324,43 +327,16 @@ public class VehiculoController : TenantControllerBase
             return Unauthorized();
         }
 
-        if (!HasAnyRole("Admin", "Despachador", "Conductor"))
-        {
-            return Forbid();
-        }
-
         var vehiculo = await _vehiculoRepository.GetVehiculoByIdAsync(empresaId, id, cancellationToken);
         if (vehiculo is null)
         {
             return NotFound();
         }
 
-        Guid? conductorId = null;
-        if (IsConductor && !User.IsInRole("Admin") && !User.IsInRole("Despachador"))
-        {
-            if (TryGetConductorId(out var claimConductorId))
-            {
-                conductorId = claimConductorId;
-            }
-            else if (TryGetUsuarioId(out var usuarioId))
-            {
-                conductorId = await _asignacionRepository.GetConductorIdByUsuarioAsync(
-                    empresaId,
-                    usuarioId,
-                    cancellationToken);
-            }
-
-            if (!conductorId.HasValue)
-            {
-                return Forbid();
-            }
-        }
-
         var asignaciones = await _asignacionRepository.GetByVehiculoAsync(
             empresaId,
             id,
-            conductorId,
-            cancellationToken);
+            cancellationToken: cancellationToken);
         return Ok(asignaciones.Select(AsignacionesController.ToResponse));
     }
 

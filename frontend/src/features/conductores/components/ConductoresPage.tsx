@@ -10,8 +10,7 @@ import { Skeleton } from '@/components/ui/Skeleton'
 import { StatusChip, type StatusTone } from '@/components/ui/StatusChip'
 import { Table, TableBody, TableCell, TableHead, TableHeaderCell, TableRow } from '@/components/ui/Table'
 import { TextField } from '@/components/ui/TextField'
-import { hasRole } from '@/lib/roles'
-import { getSession } from '@/lib/session'
+import { usePermisos } from '@/lib/permisos'
 import { extraerMensajeError } from '../api/conductores.api'
 import { useConductores, useLicenciasPorVencer } from '../api/conductores.queries'
 import type { Conductor, EstadoConductor, TipoConductor } from '../types'
@@ -31,8 +30,8 @@ const tonoEstado: Record<EstadoConductor, StatusTone> = { Activo: 'entregado', I
 
 /** /conductores — Admin y Despachador. */
 export function ConductoresPage() {
-  const session = getSession()
-  const gestiona = session?.tipoEmpresa === 'Transportista' && hasRole(session.rol, ['Admin', 'Despachador'])
+  const { can } = usePermisos()
+  const gestiona = can('flota.gestionar')
   const [editor, setEditor] = useState<Conductor | null>(null)
   const [actualizado, setActualizado] = useState(false)
   const [estado, setEstado] = useState<EstadoConductor | ''>('')

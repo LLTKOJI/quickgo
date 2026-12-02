@@ -1,5 +1,4 @@
 import { useMemo, useState } from 'react'
-import { Navigate } from 'react-router'
 import { MapPin, Pencil, Plus, Search } from 'lucide-react'
 import { Alert } from '@/components/ui/Alert'
 import { Button } from '@/components/ui/Button'
@@ -8,7 +7,6 @@ import { PageHeader } from '@/components/ui/PageHeader'
 import { Skeleton } from '@/components/ui/Skeleton'
 import { Table, TableBody, TableCell, TableHead, TableHeaderCell, TableRow } from '@/components/ui/Table'
 import { TextField } from '@/components/ui/TextField'
-import { getSession } from '@/lib/session'
 import { extraerMensajeError } from '../api/direcciones.api'
 import { useDirecciones } from '../api/direcciones.queries'
 import { DireccionFormDialog } from './DireccionFormDialog'
@@ -17,7 +15,6 @@ import type { Direccion } from '../types'
 const SIN_DIRECCIONES: Direccion[] = []
 
 export function DireccionesPage() {
-  const session = getSession()
   const direcciones = useDirecciones()
   const [busqueda, setBusqueda] = useState('')
   const [direccionEditando, setDireccionEditando] = useState<Direccion | null>(null)
@@ -31,10 +28,6 @@ export function DireccionesPage() {
         .includes(texto),
     )
   }, [busqueda, lista])
-
-  if (session?.tipoEmpresa !== 'Contratante') {
-    return <Navigate to="/panel" replace />
-  }
 
   const abrirCrear = () => {
     setDireccionEditando(null)

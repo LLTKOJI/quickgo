@@ -123,6 +123,9 @@ public class ConductorService {
         return conductor is null ? NoExiste() : Resultado<ConductorResponse>.Ok(conductor.ToResponse());
     }
 
+    public Task<Resultado<ConductorResponse>> ObtenerMiPerfilAsync() =>
+        _tenant.UserId is Guid id && id != Guid.Empty ? ObtenerAsync(id) : Task.FromResult(NoExiste());
+
     /// <summary>B2-04: historial de asignaciones de un conductor (la vigente primero por fecha de inicio descendente).</summary>
     public async Task<Resultado<IReadOnlyList<AsignacionVehiculoConductor>>> ListarAsignacionesAsync(
         Guid id, CancellationToken cancellationToken = default) {

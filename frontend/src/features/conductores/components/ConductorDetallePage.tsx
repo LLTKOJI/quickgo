@@ -4,6 +4,7 @@ import { Alert } from '@/components/ui/Alert'
 import { ButtonLink } from '@/components/ui/Button'
 import { Card, CardHeader } from '@/components/ui/Card'
 import { PageHeader } from '@/components/ui/PageHeader'
+import { QueryErrorAlert } from '@/components/ui/QueryErrorAlert'
 import { Skeleton } from '@/components/ui/Skeleton'
 import { StatusChip, type StatusTone } from '@/components/ui/StatusChip'
 import { extraerMensajeError } from '../api/conductores.api'
@@ -121,7 +122,8 @@ export function ConductorDetallePage() {
         <CardHeader title="Historial de vehículos" description="Asignaciones actuales y anteriores de este conductor." />
         {asignaciones.isError ? (
           <div className="p-6">
-            <Alert tone="error">{extraerMensajeError(asignaciones.error)}</Alert>
+            <QueryErrorAlert title="No pudimos cargar el historial de vehículos" message={extraerMensajeError(asignaciones.error)}
+              onRetry={() => void asignaciones.refetch()} retrying={asignaciones.isFetching} />
           </div>
         ) : asignaciones.isPending ? (
           <div className="flex flex-col gap-4 p-6">

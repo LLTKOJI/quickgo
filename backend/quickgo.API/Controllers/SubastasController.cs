@@ -133,7 +133,7 @@ public class SubastasController : ApiControllerBase {
     { var v = await ValidarAsync(_pujaValidator, request); if (v != null) return v; return Creado(await _pujaService.PujarAsync(id, request, ct), r => $"/api/subastas/{id}/pujas/{r.Id}"); }
 
     [HttpGet("{id:guid}/mejor-oferta")]
-    [Authorize(Roles = "Admin,Despachador,Contratante")]
+    [Authorize(Policy = Politicas.OperacionEmpresas)]
     [EndpointSummary("Obtener mejor oferta")]
     [EndpointDescription("Roles: Admin, Despachador, Contratante. Devuelve la mejor oferta activa de la subasta.")]
     [ProducesResponseType(typeof(MejorOfertaResponse), StatusCodes.Status200OK)]

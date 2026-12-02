@@ -4,6 +4,7 @@ import { lazy } from 'react'
 // aparte para que router.tsx solo exporte el router y el fast refresh no se rompa.
 export const DashboardPage = lazy(() => import('@/features/dashboard/components/DashboardPage').then(m => ({ default: m.DashboardPage })))
 export const MiViajePage = lazy(() => import('@/features/dashboard/components/MiViajePage').then(m => ({ default: m.MiViajePage })))
+export const MiPerfilPage = lazy(() => import('@/features/conductores/components/MiPerfilPage').then(m => ({ default: m.MiPerfilPage })))
 export const EnviosLista = lazy(() => import('@/features/envios/components/EnviosLista'))
 export const EnvioForm = lazy(() => import('@/features/envios/components/EnvioForm').then(m => ({ default: m.EnvioForm })))
 export const EnvioDetallePage = lazy(() => import('@/features/envios/components/EnvioDetallePage').then(m => ({ default: m.EnvioDetallePage })))

@@ -10,7 +10,7 @@ import { Table, TableBody, TableCell, TableHead, TableHeaderCell, TableRow } fro
 import { useMonedas, useTiposVehiculo } from '@/features/subastas/api/subastas.queries'
 import { listarRoles } from '@/features/usuarios/api/usuarios.api'
 import { ApiError } from '@/lib/http'
-import { getSession } from '@/lib/session'
+import { usePermisos } from '@/lib/permisos'
 import { useCiudades, useDepartamentos, usePaises, useResumenGeografia } from '../api/catalogos.queries'
 
 interface TablaCatalogoProps<T> {
@@ -72,7 +72,7 @@ export function CatalogosPage() {
   const ciudades = useCiudades(departamentoId)
   const monedas = useMonedas()
   const tipos = useTiposVehiculo()
-  const esAdmin = getSession()?.rol === 'Admin'
+  const esAdmin = usePermisos().can('catalogos.administrar')
   const roles = useQuery({
     queryKey: ['catalogos', 'roles'],
     queryFn: listarRoles,

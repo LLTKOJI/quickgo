@@ -47,7 +47,7 @@ export interface ConductorFiltro {
   tipoConductor?: TipoConductor
 }
 
-/** GET /conductores — Admin, Despachador y Conductor (solo su perfil). */
+/** GET /conductores — Admin y Despachador transportistas. */
 export function listarConductores(filtro: ConductorFiltro = {}): Promise<Conductor[]> {
   return api<Conductor[]>(`/conductores${query({ estado: filtro.estado, tipoConductor: filtro.tipoConductor })}`)
 }
@@ -55,6 +55,10 @@ export function listarConductores(filtro: ConductorFiltro = {}): Promise<Conduct
 /** GET /conductores/{id} */
 export function obtenerConductor(id: string): Promise<Conductor> {
   return api<Conductor>(`/conductores/${encodeURIComponent(id)}`)
+}
+
+export function obtenerMiPerfil(): Promise<Conductor> {
+  return api<Conductor>('/conductores/mi-perfil')
 }
 
 /** POST /conductores — Admin y Despachador. */

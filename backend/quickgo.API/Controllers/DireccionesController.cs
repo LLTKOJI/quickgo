@@ -10,7 +10,7 @@ namespace quickgo.API.Controllers;
 
 [ApiController]
 [Route("api/direcciones")]
-[Authorize(Roles = "Admin,Despachador,Contratante")]
+[Authorize(Policy = quickgo.API.Security.Politicas.OperacionEmpresas)]
 public class DireccionesController : ControllerBase {
     private readonly IDireccionRepository _repository;
     private readonly IValidator<DireccionRequestDto> _validator;

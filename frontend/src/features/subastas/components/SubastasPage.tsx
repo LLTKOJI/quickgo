@@ -1,10 +1,10 @@
-import { getSession } from '@/lib/session'
+import { usePermisos } from '@/lib/permisos'
 import { MisSubastasView } from './MisSubastasView'
 import { SubastasAbiertasView } from './SubastasAbiertasView'
 
 
 export function SubastasPage() {
-  const session = getSession()
-  if (!session) return null
-  return session.tipoEmpresa === 'Contratante' ? <MisSubastasView /> : <SubastasAbiertasView />
+  const { can } = usePermisos()
+  if (can('subastas.publicar')) return <MisSubastasView />
+  return can('subastas.pujar') ? <SubastasAbiertasView /> : null
 }

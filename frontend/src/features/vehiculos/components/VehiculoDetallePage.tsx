@@ -5,11 +5,11 @@ import { Alert } from '@/components/ui/Alert'
 import { Button, ButtonLink } from '@/components/ui/Button'
 import { Card, CardHeader } from '@/components/ui/Card'
 import { ConfirmDialog } from '@/components/ui/ConfirmDialog'
+import { QueryErrorAlert } from '@/components/ui/QueryErrorAlert'
 import { Skeleton } from '@/components/ui/Skeleton'
 import { StatusChip } from '@/components/ui/StatusChip'
 import { formatWeight } from '@/lib/format'
-import { hasRole } from '@/lib/roles'
-import { getSession } from '@/lib/session'
+import { usePermisos } from '@/lib/permisos'
 import { extraerMensajeError } from '../api/vehiculos.api'
 import { useDarDeBaja, useTiposVehiculo, useVehiculo } from '../api/vehiculos.queries'
 import { ESTADO_VEHICULO, PROPIEDAD_LABEL } from '../estado'
@@ -21,9 +21,9 @@ import { EditarVehiculoForm } from './EditarVehiculoForm'
 export function VehiculoDetallePage() {
   const { id = '' } = useParams()
   const { state } = useLocation() as { state: { creado?: boolean } | null }
-  const rol = getSession()?.rol ?? ''
-  const esAdmin = hasRole(rol, ['Admin'])
-  const gestiona = hasRole(rol, ['Admin', 'Despachador'])
+  const { can } = usePermisos()
+  const esAdmin = can('flota.administrar')
+  const gestiona = can('flota.gestionar')
 
   const vehiculo = useVehiculo(id)
   const tipos = useTiposVehiculo()
@@ -64,7 +64,7 @@ export function VehiculoDetallePage() {
   const v = vehiculo.data
   const chip = ESTADO_VEHICULO[v.estado]
   const deBaja = v.estado === 'Baja'
-  const tipo = tipos.data?.find((t) => t.id === v.tipoVehiculoId)
+  const tipo = tipos.isSuccess ? tipos.data.find((t) => t.id === v.tipoVehiculoId) : undefined
 
   return (
     <>
@@ -130,6 +130,10 @@ export function VehiculoDetallePage() {
         <div className="flex flex-col gap-6">
           <Card>
             <CardHeader title={editando ? 'Editar vehículo' : 'Datos del vehículo'} />
+            {!editando && tipos.isError && (
+              <QueryErrorAlert className="mx-6 mb-4" title="No pudimos cargar los tipos de vehículo" message={extraerMensajeError(tipos.error)}
+                onRetry={() => void tipos.refetch()} retrying={tipos.isFetching} />
+            )}
             {editando ? (
               <EditarVehiculoForm
                 vehiculo={v}

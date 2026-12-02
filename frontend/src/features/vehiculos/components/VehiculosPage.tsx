@@ -1,6 +1,6 @@
 import { useState } from 'react'
 import { Link } from 'react-router'
-import { ChevronRight, FileWarning, Plus, ShieldAlert, ShieldCheck, Truck } from 'lucide-react'
+import { ChevronRight, FileWarning, Plus, Truck } from 'lucide-react'
 import { Alert } from '@/components/ui/Alert'
 import { Button, ButtonLink } from '@/components/ui/Button'
 import { Card } from '@/components/ui/Card'
@@ -10,8 +10,7 @@ import { Skeleton } from '@/components/ui/Skeleton'
 import { StatusChip } from '@/components/ui/StatusChip'
 import { Table, TableBody, TableCell, TableHead, TableHeaderCell, TableRow } from '@/components/ui/Table'
 import { cn } from '@/lib/cn'
-import { hasRole } from '@/lib/roles'
-import { getSession } from '@/lib/session'
+import { usePermisos } from '@/lib/permisos'
 import { extraerMensajeError } from '../api/vehiculos.api'
 import { useDocumentosPorVencer, useTiposVehiculo, useVehiculos } from '../api/vehiculos.queries'
 import { ESTADO_VEHICULO, PROPIEDAD_LABEL, TIPO_DOCUMENTO_LABEL } from '../estado'
@@ -21,8 +20,8 @@ const ESTADOS: EstadoVehiculo[] = ['Disponible', 'EnServicio', 'Mantenimiento', 
 
 /** /vehiculos — Admin, Despachador (gestionan) y Conductor (solo lectura). */
 export function VehiculosPage() {
-  const rol = getSession()?.rol ?? ''
-  const gestiona = hasRole(rol, ['Admin', 'Despachador'])
+  const { can } = usePermisos()
+  const gestiona = can('flota.gestionar')
 
   const [estado, setEstado] = useState<EstadoVehiculo | undefined>(undefined)
   const [tipoVehiculoId, setTipoVehiculoId] = useState('')
@@ -89,11 +88,13 @@ export function VehiculosPage() {
               aria-pressed={activo}
               onClick={() => setEstado(activo ? undefined : e)}
               className={cn(
-                'flex items-center gap-4 rounded-card border bg-blanco px-5 py-4 text-left transition-colors',
-                activo ? 'border-asfalto ring-1 ring-asfalto' : 'border-linea hover:border-asfalto-3',
+                'flex items-center gap-4 rounded-card border bg-blanco px-5 py-4 text-left transition-colors dark:bg-asfalto-2',
+                activo
+                  ? 'border-asfalto ring-1 ring-asfalto dark:border-ambar dark:ring-ambar'
+                  : 'border-linea hover:border-asfalto-3 dark:border-asfalto-3 dark:hover:border-linea',
               )}
             >
-              <span className="font-display text-h2 text-asfalto">
+              <span className="font-display text-h2 text-asfalto dark:text-papel">
                 {vehiculos.isPending ? <Skeleton className="h-8 w-8" /> : conteo(e)}
               </span>
               <StatusChip tone={chip.tone} label={chip.label} />
@@ -194,15 +195,10 @@ export function VehiculosPage() {
                         <TableCell className="whitespace-nowrap">{vehiculo.tipoVehiculo}</TableCell>
                         <TableCell>{PROPIEDAD_LABEL[vehiculo.propiedad]}</TableCell>
                         <TableCell className="whitespace-nowrap">
-                          {vehiculo.seguroVigente ? (
-                            <span className="inline-flex items-center gap-2 text-label text-ruta">
-                              <ShieldCheck aria-hidden className="size-4" /> Vigente
-                            </span>
-                          ) : (
-                            <span className="inline-flex items-center gap-2 text-label font-semibold text-alerta">
-                              <ShieldAlert aria-hidden className="size-4" /> Sin seguro vigente
-                            </span>
-                          )}
+                          <StatusChip
+                            tone={vehiculo.seguroVigente ? 'entregado' : 'alerta'}
+                            label={vehiculo.seguroVigente ? 'Vigente' : 'Sin seguro vigente'}
+                          />
                         </TableCell>
                         <TableCell>
                           <StatusChip tone={chip.tone} label={chip.label} />

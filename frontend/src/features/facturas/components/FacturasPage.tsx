@@ -10,14 +10,14 @@ import { Skeleton } from '@/components/ui/Skeleton'
 import { StatusChip } from '@/components/ui/StatusChip'
 import { Table, TableBody, TableCell, TableHead, TableHeaderCell, TableRow } from '@/components/ui/Table'
 import { shortCode } from '@/lib/format'
-import { getSession } from '@/lib/session'
+import { usePermisos } from '@/lib/permisos'
 import { facturasKeys, listarFacturas, type EstadoFactura } from '../api/facturas.api'
 import { fechaFactura, formatoMonto } from '../formato'
 import { CrearFacturaForm } from './CrearFacturaForm'
 import { FacturaDetalleCard } from './FacturaDetalleCard'
 
 export function FacturasPage() {
-  const esAdmin = getSession()?.rol === 'Admin'
+  const esAdmin = usePermisos().can('facturas.administrar')
   const facturas = useQuery({ queryKey: facturasKeys.lista, queryFn: listarFacturas })
   const [estado, setEstado] = useState<EstadoFactura | ''>('')
   const [creando, setCreando] = useState(false)

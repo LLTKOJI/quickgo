@@ -1,4 +1,6 @@
+using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
+using quickgo.API.Security;
 using quickgo.Application.Features.Asignacion;
 using quickgo.Application.Features.Asignacion.DTOs;
 using quickgo.Application.Interfaces;
@@ -7,6 +9,7 @@ using quickgo.Domain.entities;
 namespace quickgo.API.Controllers;
 
 [ApiController]
+[Authorize(Policy = Politicas.EmpresaTransportista)]
 [Route("api/asignaciones")]
 public class AsignacionesController : TenantControllerBase
 {
@@ -73,7 +76,7 @@ public class AsignacionesController : TenantControllerBase
 
     [HttpPatch("{id:guid}/finalizar")]
     [EndpointSummary("Finalizar asignacion")]
-    [EndpointDescription("Roles: Admin, Despachador, Conductor. Finaliza una asignacion activa. El conductor solo puede finalizar las suyas.")]
+    [EndpointDescription("Roles: Admin, Despachador. Finaliza una asignación activa de su empresa.")]
     [ProducesResponseType(StatusCodes.Status204NoContent)]
     [ProducesResponseType(StatusCodes.Status401Unauthorized)]
     [ProducesResponseType(StatusCodes.Status403Forbidden)]
@@ -86,37 +89,11 @@ public class AsignacionesController : TenantControllerBase
             return Unauthorized();
         }
 
-        if (!HasAnyRole("Admin", "Despachador", "Conductor"))
-        {
-            return Forbid();
-        }
-
-        Guid? conductorId = null;
-        if (IsConductor && !User.IsInRole("Admin") && !User.IsInRole("Despachador"))
-        {
-            if (TryGetConductorId(out var claimConductorId))
-            {
-                conductorId = claimConductorId;
-            }
-            else if (TryGetUsuarioId(out var usuarioId))
-            {
-                conductorId = await _asignacionRepository.GetConductorIdByUsuarioAsync(
-                    empresaId,
-                    usuarioId,
-                    cancellationToken);
-            }
-
-            if (!conductorId.HasValue)
-            {
-                return Forbid();
-            }
-        }
-
         var result = await _asignacionRepository.FinalizarAsync(
             empresaId,
             id,
-            conductorId,
-            cancellationToken);
+            conductorId: null,
+            cancellationToken: cancellationToken);
         return result switch
         {
             FinalizarAsignacionResult.Success => NoContent(),
