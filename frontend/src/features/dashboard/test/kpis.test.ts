@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { estadoVisualEnvio } from '@/features/envios/estado'
+import { estadoVisualEnvio, etiquetaEstadoEnvio } from '@/features/envios/estado'
 import type { Envio } from '@/features/envios/types'
 import type { Subasta } from '@/features/subastas/types'
 import type { Vehiculo } from '@/features/vehiculos/types'
@@ -53,5 +53,11 @@ describe('estadoVisualEnvio', () => {
       label: 'Retrasado',
       tone: 'alerta',
     })
+  })
+
+  it('comparte las etiquetas del listado con el historial y conserva los estados antiguos', () => {
+    expect(etiquetaEstadoEnvio('EnCurso')).toBe('En ruta')
+    expect(etiquetaEstadoEnvio('Completado')).toBe('Entregado')
+    expect(etiquetaEstadoEnvio('En puesto de control')).toBe('En puesto de control')
   })
 })

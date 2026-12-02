@@ -10,7 +10,7 @@
   }
   
   .dark body {
-    @apply bg-asfalto text-papel;
+    @apply bg-asfalto;
   }
 }
 /*
@@ -43,6 +43,15 @@
   --color-ruta-claro: #81c995;
   --color-alerta-claro: #f28b82;
   --color-info-claro: #8ab4f8;
+
+  /* Fondos opacos de insignias: el contraste no depende de la tarjeta o fila. */
+  --color-chip-info: color-mix(in srgb, var(--color-info) 10%, var(--color-blanco));
+  --color-chip-ruta: color-mix(in srgb, var(--color-ruta) 10%, var(--color-blanco));
+  --color-chip-alerta: color-mix(in srgb, var(--color-alerta) 10%, var(--color-blanco));
+  --color-chip-info-oscuro: color-mix(in srgb, var(--color-info) 22%, var(--color-asfalto-2));
+  --color-chip-ruta-oscuro: color-mix(in srgb, var(--color-ruta) 22%, var(--color-asfalto-2));
+  --color-chip-ambar-oscuro: color-mix(in srgb, var(--color-ambar-texto) 22%, var(--color-asfalto-2));
+  --color-chip-alerta-oscuro: color-mix(in srgb, var(--color-alerta) 22%, var(--color-asfalto-2));
 
   /* Familias */
   --font-display: 'Archivo', ui-sans-serif, system-ui, sans-serif;
